@@ -8,9 +8,8 @@
 - 固件上游：`LeoooChen/PonWRT-TYFZA1` — 天翼 TYFZA1（Realtek RTL9617C）原生 OpenWrt 移植
   - 仓库：<https://github.com/LeoooChen/PonWRT-TYFZA1>
   - 基线提交：`7655bfe53c8e68815564b9eecadc30ee0f35d011`（`v0.9.5-beta`）
-- 驱动来源：本项目作者开发的 rtl_ax_ap 同频多 SSID 驱动（本项目作者维护的独立驱动仓库）
-  - 仓库：<https://github.com/allenhuus-cyber/TYFZA1-mbssid-driver>
-  - 来源提交：`d4182cf555aed76515cbbb5ecf2e41ac34878a0a`（v0.1.1）
+- 驱动来源：本项目作者开发的 rtl_ax_ap 同频多 SSID 驱动，已并入本仓库
+  - 来源提交：`d4182cf555aed76515cbbb5ecf2e41ac34878a0a`（v0.1.1；原独立驱动仓库已合并，不再单独维护）
   - 修改内容：`drivers/net/wireless/realtek/rtl_ax_ap` 下 5 个源码文件（`beacon.h`、`monitor.h`、`pci.c`、`role.h`、`port0.h`）
 
 ## 与上游的差异

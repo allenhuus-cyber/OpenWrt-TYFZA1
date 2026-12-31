@@ -1,7 +1,7 @@
 # 同频多 SSID（mbssid）驱动集成说明
 
 本仓库在上游 **PonWRT-TYFZA1 v0.9.5-beta** 的基础上，并入本项目作者开发的
-`rtl_ax_ap` 同频多 SSID 驱动（独立驱动仓库 `allenhuus-cyber/TYFZA1-mbssid-driver`），
+`rtl_ax_ap` 同频多 SSID 驱动（原独立驱动仓库已合并进本仓库，不再单独维护），
 由 GitHub Actions 与固件一起编译。刷入发布的 `sysupgrade.bin` 即自带多 BSS 驱动，
 不需要再单独安装 `.ko` 或驱动安装包。
 
@@ -10,14 +10,14 @@
 | 项目 | 版本 / 提交 |
 | :--- | :--- |
 | 固件上游 | `LeoooChen/PonWRT-TYFZA1` `7655bfe53c8e68815564b9eecadc30ee0f35d011`（`v0.9.5-beta`） |
-| 驱动来源 | 本项目作者开发；独立驱动仓库 `allenhuus-cyber/TYFZA1-mbssid-driver` `d4182cf555aed76515cbbb5ecf2e41ac34878a0a`（v0.1.1） |
+| 驱动来源 | 本项目作者开发，已并入本仓库；来源提交 `d4182cf555aed76515cbbb5ecf2e41ac34878a0a`（v0.1.1） |
 | 驱动路径 | `port/overlay/target/linux/rtl9617c/files-6.18/drivers/net/wireless/realtek/rtl_ax_ap/` |
 
-驱动目录整体取自 `TYFZA1-mbssid-driver` 仓库的 `driver/rtl_ax_ap/`（74 个文件），
+驱动目录整体取自原独立驱动仓库的 `driver/rtl_ax_ap/`（74 个文件，已并入本仓库），
 其中相对上游快照修改的 5 个文件为 `beacon.h`、`monitor.h`、`pci.c`、`role.h`、`port0.h`，
 其余文件与上游一致；行尾统一为 LF。
 
-> 驱动仓库中的 `patches/rtl_ax_ap_multibss_final.diff` 将 `port0.h` 作为新文件处理，
+> 原独立驱动仓库的 `patches/rtl_ax_ap_multibss_final.diff` 将 `port0.h` 作为新文件处理，
 > 与仓库内最终驱动目录（含 port 0 MBID 初始化 4 行）不一致，因此本仓库以 `driver/rtl_ax_ap/` 为准。
 
 ## 功能范围
@@ -50,9 +50,9 @@ for d in /sys/bus/pci/devices/*/radio_port; do echo "$d:"; head -1 "$d"; done
 
 ## 验证状态
 
-来自驱动项目的验证以及本仓库 v0.1.0 构建的实机复核：
+来自驱动开发期的验证（归档于 [mbssid-testing.md](mbssid-testing.md)）以及本仓库 v0.1.0 固件的实机复核：
 
-- 作者的驱动项目验证：2.4 GHz / 5 GHz 各主 + 扩展 SSID 冷启动通过；WPA2/WPA3/PMF 组合 13/13 通过；
+- 驱动开发期验证：2.4 GHz / 5 GHz 各主 + 扩展 SSID 冷启动通过；WPA2/WPA3/PMF 组合 13/13 通过；
   每 radio 8 BSS（全机 16 SSID）可建立；30 分钟连续压力无 Oops/WARNING；吞吐与限制见下。
 - 本仓库 v0.1.0：在 TYFZA1 上刷入并冷启动，两个 radio 各 2 个 BSS 自动上线，
   `MBID_MAX=7 MBID_EN=0x0003`；临时添加 `phy0-ap2` 后 `MBID_EN=0x0007`、dmesg 出现
@@ -64,5 +64,4 @@ for d in /sys/bus/pci/devices/*/radio_port; do echo "$d:"; head -1 "$d"; done
 ## 许可
 
 驱动与修改沿用 `GPL-2.0-only`，与上游仓库及驱动项目一致；
-详见 [COPYING](../COPYING) 与驱动项目
-[NOTICE.md](https://github.com/allenhuus-cyber/TYFZA1-mbssid-driver/blob/main/NOTICE.md)。
+详见 [COPYING](../COPYING) 与 [NOTICE.md](../NOTICE.md)。

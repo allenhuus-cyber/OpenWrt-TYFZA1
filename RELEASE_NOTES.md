@@ -1,6 +1,6 @@
 ## v0.1.0
 
-首个版本：基于上游 `PonWRT-TYFZA1 v0.9.5-beta`（`7655bfe`），集成作者开发的 `TYFZA1-mbssid-driver`（`d4182cf`）同频多 SSID 无线驱动，随固件一起编译。
+首个版本：基于上游 `PonWRT-TYFZA1 v0.9.5-beta`（`7655bfe`），集成作者开发并已并入本仓库的同频多 SSID 无线驱动（来源提交 `d4182cf`），随固件一起编译。
 
 ### 同频多 SSID
 
