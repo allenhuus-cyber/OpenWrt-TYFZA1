@@ -4,8 +4,13 @@ set -eu
 P=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
 TREE=${1:-$P/sources/openwrt}
 TREE=$(realpath "$TREE")
+copy_if_changed() {
+    if [ ! -e "$2" ] || ! cmp -s "$1" "$2"; then
+        cp "$1" "$2"
+    fi
+}
 PACKAGES=$(sed -n 's/^CONFIG_PACKAGE_\([^=]*\)=[ym]$/\1/p' "$TREE/.config")
-cp "$P/configs/feeds.conf" "$TREE/feeds.conf"
+copy_if_changed "$P/configs/feeds.conf" "$TREE/feeds.conf"
 cd "$TREE"
 if [ -n "${TYFZA1_PROXY:-}" ]; then
     export http_proxy=$TYFZA1_PROXY https_proxy=$TYFZA1_PROXY
@@ -32,7 +37,7 @@ if [ -e "$TREE/package/luci-theme-argon" ] && [ ! -L "$TREE/package/luci-theme-a
 fi
 ln -sfn "$ARGON" "$TREE/package/luci-theme-argon"
 ./scripts/feeds update packages luci
-cp "$P/port/host-patches/190-ttyd-foreign-uv-loop.patch" feeds/packages/utils/ttyd/patches/
+copy_if_changed "$P/port/host-patches/190-ttyd-foreign-uv-loop.patch" feeds/packages/utils/ttyd/patches/
 for change in 191-ttyd-package-defaults.patch 194-samba4-share-defaults.patch \
     195-openvswitch-crc32c.patch 196-batman-native-cfg80211.patch; do
     defaults="$P/port/host-patches/$change"

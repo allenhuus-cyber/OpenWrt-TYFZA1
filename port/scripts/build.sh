@@ -20,8 +20,11 @@ if [ -z "${TYFZA1_RUNTIME_INPUTS:-}" ]; then
         --check-inputs-only
 fi
 PE_RADIO_CFLAGS=-DPE_UPLINK sh "$PROJECT/scripts/build_pe_radio_wd.sh" "$PROJECT/artifacts/pe-radio-production"
-cp "$PROJECT/artifacts/pe-radio-production/pe-tx-code.h" \
-    "$PORT/overlay/target/linux/rtl9617c/files-6.18/drivers/net/wireless/realtek/rtl_ax_ap/pe-tx-code.h"
+if ! cmp -s "$PROJECT/artifacts/pe-radio-production/pe-tx-code.h" \
+    "$PORT/overlay/target/linux/rtl9617c/files-6.18/drivers/net/wireless/realtek/rtl_ax_ap/pe-tx-code.h"; then
+    cp "$PROJECT/artifacts/pe-radio-production/pe-tx-code.h" \
+        "$PORT/overlay/target/linux/rtl9617c/files-6.18/drivers/net/wireless/realtek/rtl_ax_ap/pe-tx-code.h"
+fi
 sh "$PORT/scripts/sync-overlay.sh" "$TREE"
 sh "$PROJECT/scripts/prepare_luci_feeds.sh" "$TREE"
 cd "$TREE"

@@ -3,6 +3,11 @@
 set -eu
 export PATH=/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin
 umask 022
+copy_if_changed() {
+    if [ ! -e "$2" ] || ! cmp -s "$1" "$2"; then
+        cp "$1" "$2"
+    fi
+}
 PORT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 TREE=${1:?Usage: sync-overlay.sh /path/to/openwrt-checkout}
 PIN=$(python3 "$PORT/tools/project_paths.py" --field openwrt-commit)
@@ -12,40 +17,40 @@ test "$(git -C "$TREE" rev-parse HEAD)" = "$PIN" || {
 }
 sh "$PORT/scripts/apply-openwrt-patches.sh" "$TREE"
 mkdir -p "$TREE/target/linux/rtl9617c"
-rsync -a --delete "$PORT/overlay/target/linux/rtl9617c/" "$TREE/target/linux/rtl9617c/"
+rsync -a --checksum --delete "$PORT/overlay/target/linux/rtl9617c/" "$TREE/target/linux/rtl9617c/"
 mkdir -p "$TREE/package/luci-app-tyfza1-pon"
-rsync -a --delete "$PORT/packages/luci-app-tyfza1-pon/" "$TREE/package/luci-app-tyfza1-pon/"
+rsync -a --checksum --delete "$PORT/packages/luci-app-tyfza1-pon/" "$TREE/package/luci-app-tyfza1-pon/"
 mkdir -p "$TREE/package/tyfza1-pon-control"
-rsync -a --delete "$PORT/packages/tyfza1-pon-control/" "$TREE/package/tyfza1-pon-control/"
+rsync -a --checksum --delete "$PORT/packages/tyfza1-pon-control/" "$TREE/package/tyfza1-pon-control/"
 mkdir -p "$TREE/package/tyfza1-storage"
-rsync -a --delete "$PORT/packages/tyfza1-storage/" "$TREE/package/tyfza1-storage/"
-cp "$PORT/host-patches/211-dnsmasq-ubus-lifetime.patch" \
+rsync -a --checksum --delete "$PORT/packages/tyfza1-storage/" "$TREE/package/tyfza1-storage/"
+copy_if_changed "$PORT/host-patches/211-dnsmasq-ubus-lifetime.patch" \
     "$TREE/package/network/services/dnsmasq/patches/211-dnsmasq-ubus-lifetime.patch"
 # hostapd patches apply to its unpacked source, not the OpenWrt tree root.
-cp "$PORT/host-patches/471-hostapd-acs-no-survey.patch" \
+copy_if_changed "$PORT/host-patches/471-hostapd-acs-no-survey.patch" \
     "$TREE/package/network/services/hostapd/patches/471-hostapd-acs-no-survey.patch"
 mkdir -p "$TREE/package/network/config/firewall4/patches"
-cp "$PORT/host-patches/120-firewall4-netifd-lower-devices.patch" \
+copy_if_changed "$PORT/host-patches/120-firewall4-netifd-lower-devices.patch" \
     "$TREE/package/network/config/firewall4/patches/120-firewall4-netifd-lower-devices.patch"
-cp "$PORT/host-patches/121-firewall4-interface-topology.patch" \
+copy_if_changed "$PORT/host-patches/121-firewall4-interface-topology.patch" \
     "$TREE/package/network/config/firewall4/patches/121-firewall4-interface-topology.patch"
 mkdir -p "$TREE/package/network/config/netifd/patches"
-cp "$PORT/host-patches/120-netifd-interface-topology.patch" \
+copy_if_changed "$PORT/host-patches/120-netifd-interface-topology.patch" \
     "$TREE/package/network/config/netifd/patches/120-netifd-interface-topology.patch"
 mkdir -p "$TREE/package/network/utils/iwinfo/patches"
-cp "$PORT/host-patches/130-iwinfo-txpower-unknown.patch" \
+copy_if_changed "$PORT/host-patches/130-iwinfo-txpower-unknown.patch" \
     "$TREE/package/network/utils/iwinfo/patches/130-iwinfo-txpower-unknown.patch"
-cp "$PORT/host-patches/131-iwinfo-ap-scan.patch" \
+copy_if_changed "$PORT/host-patches/131-iwinfo-ap-scan.patch" \
     "$TREE/package/network/utils/iwinfo/patches/131-iwinfo-ap-scan.patch"
-cp "$PORT/host-patches/132-iwinfo-scan-timeout.patch" \
+copy_if_changed "$PORT/host-patches/132-iwinfo-scan-timeout.patch" \
     "$TREE/package/network/utils/iwinfo/patches/132-iwinfo-scan-timeout.patch"
 mkdir -p "$TREE/package/system/rpcd/patches"
 rm -f "$TREE/package/system/rpcd/patches/132-rpcd-scan-pause.patch"
-cp "$PORT/host-patches/133-rpcd-async-scan.patch" \
+copy_if_changed "$PORT/host-patches/133-rpcd-async-scan.patch" \
     "$TREE/package/system/rpcd/patches/133-rpcd-async-scan.patch"
 mkdir -p "$TREE/package/system/apk/patches" "$TREE/package/libs/uclient/patches"
-cp "$PORT/host-patches/192-apk-openwrt-mirror.patch" "$TREE/package/system/apk/patches/"
-cp "$PORT/host-patches/193-uclient-connect-message.patch" "$TREE/package/libs/uclient/patches/"
+copy_if_changed "$PORT/host-patches/192-apk-openwrt-mirror.patch" "$TREE/package/system/apk/patches/"
+copy_if_changed "$PORT/host-patches/193-uclient-connect-message.patch" "$TREE/package/libs/uclient/patches/"
 # iperf3 GRO uses the per-stream blocking receive worker, like ordinary UDP.
 if [ -d "$TREE/feeds/packages/net/iperf3" ]; then
     mkdir -p "$TREE/feeds/packages/net/iperf3/patches"
