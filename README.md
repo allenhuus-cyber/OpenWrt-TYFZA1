@@ -38,7 +38,7 @@ PON 光口 · 双频 Wi-Fi 6 · 同频多 SSID（每射频最多 8 个 BSS） ·
 | :--- | :--- |
 | 本仓库 | `allenhuus-cyber/PonWRT-TYFZA1-mbssid`，独立版本号 **0.1.0** |
 | 固件上游 | [`LeoooChen/PonWRT-TYFZA1`](https://github.com/LeoooChen/PonWRT-TYFZA1) 提交 `7655bfe`（`v0.9.5-beta`，OpenWrt `r0-79bc56c`，Linux `6.18.55`，target `rtl9617c/generic`） |
-| 驱动来源 | [`allenhuus-cyber/TYFZA1-mbssid-driver`](https://github.com/allenhuus-cyber/TYFZA1-mbssid-driver) 提交 `d4182cf`（v0.1.1，`rtl_ax_ap` 同频多 SSID 补丁） |
+| 驱动来源 | 本项目作者开发的同频多 SSID 驱动（独立驱动仓库 [`allenhuus-cyber/TYFZA1-mbssid-driver`](https://github.com/allenhuus-cyber/TYFZA1-mbssid-driver) 提交 `d4182cf` / v0.1.1，`rtl_ax_ap` 改动），已并入本仓库源码树 |
 | 版本号说明 | `0.1.0` 是本仓库自身的版本代号，**不是**上游版本；底层固件代码仍是上游 `v0.9.5-beta` 加上多 SSID 驱动改动 |
 | 与上游差异 | 仅合并驱动 5 个源码文件（`beacon.h`、`monitor.h`、`pci.c`、`role.h`、`port0.h`）与版本/文档；其余代码与上游基线一致 |
 | 许可 | GPL-2.0；详见 [COPYING](COPYING)、[NOTICE.md](NOTICE.md) 与 [驱动集成说明](docs/mbssid-driver.md) |
@@ -68,7 +68,7 @@ PON 光口 · 双频 Wi-Fi 6 · 同频多 SSID（每射频最多 8 个 BSS） ·
 
 ## 同频多 SSID（mbssid）
 
-驱动改动来自 `TYFZA1-mbssid-driver`，随本仓库固件一起编译，完整说明见
+同频多 SSID 驱动由本项目作者开发，源码已直接并入本仓库并随固件一起编译，完整说明见
 [docs/mbssid-driver.md](docs/mbssid-driver.md)。
 
 ### 配置方法
@@ -247,8 +247,9 @@ sh scripts/package_release.sh sources/openwrt artifacts/release
 
 ## 致谢与许可
 
-- 感谢 [LeoooChen/PonWRT-TYFZA1](https://github.com/LeoooChen/PonWRT-TYFZA1) 提供 TYFZA1 原生 OpenWrt 固件与 GitHub Actions 构建流程；
-- 感谢 [TYFZA1-mbssid-driver](https://github.com/allenhuus-cyber/TYFZA1-mbssid-driver) 提供同频多 SSID 驱动改动；
-- 感谢 [OpenWrt](https://github.com/openwrt/openwrt)、[PonWrt](https://github.com/pbs05/ponwrt) 与 [openwrt-pon-userspace](https://github.com/pbs05/openwrt-pon-userspace) 提供开源基础。
+- 固件上游：[LeoooChen/PonWRT-TYFZA1](https://github.com/LeoooChen/PonWRT-TYFZA1)（TYFZA1 原生 OpenWrt 固件与 GitHub Actions 构建流程）；
+- 开源基础：[OpenWrt](https://github.com/openwrt/openwrt)、[PonWrt](https://github.com/pbs05/ponwrt) 与 [openwrt-pon-userspace](https://github.com/pbs05/openwrt-pon-userspace)。
+
+同频多 SSID 驱动由本项目作者开发，不依赖第三方致谢；相关说明与验证记录见 [docs/mbssid-driver.md](docs/mbssid-driver.md)。
 
 本项目采用 [GNU GPL v2](COPYING) 协议开源；驱动改动与第三方组件遵循各自许可。

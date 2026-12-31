@@ -1,7 +1,7 @@
 # 同频多 SSID（mbssid）驱动集成说明
 
-本仓库在上游 **PonWRT-TYFZA1 v0.9.5-beta** 的基础上，并入社区项目
-`allenhuus-cyber/TYFZA1-mbssid-driver` 的 `rtl_ax_ap` 同频多 SSID 驱动改动，
+本仓库在上游 **PonWRT-TYFZA1 v0.9.5-beta** 的基础上，并入本项目作者开发的
+`rtl_ax_ap` 同频多 SSID 驱动（独立驱动仓库 `allenhuus-cyber/TYFZA1-mbssid-driver`），
 由 GitHub Actions 与固件一起编译。刷入发布的 `sysupgrade.bin` 即自带多 BSS 驱动，
 不需要再单独安装 `.ko` 或驱动安装包。
 
@@ -10,7 +10,7 @@
 | 项目 | 版本 / 提交 |
 | :--- | :--- |
 | 固件上游 | `LeoooChen/PonWRT-TYFZA1` `7655bfe53c8e68815564b9eecadc30ee0f35d011`（`v0.9.5-beta`） |
-| 驱动来源 | `allenhuus-cyber/TYFZA1-mbssid-driver` `d4182cf555aed76515cbbb5ecf2e41ac34878a0a`（v0.1.1） |
+| 驱动来源 | 本项目作者开发；独立驱动仓库 `allenhuus-cyber/TYFZA1-mbssid-driver` `d4182cf555aed76515cbbb5ecf2e41ac34878a0a`（v0.1.1） |
 | 驱动路径 | `port/overlay/target/linux/rtl9617c/files-6.18/drivers/net/wireless/realtek/rtl_ax_ap/` |
 
 驱动目录整体取自 `TYFZA1-mbssid-driver` 仓库的 `driver/rtl_ax_ap/`（74 个文件），
@@ -52,7 +52,7 @@ for d in /sys/bus/pci/devices/*/radio_port; do echo "$d:"; head -1 "$d"; done
 
 来自驱动项目的验证以及本仓库 v0.1.0 构建的实机复核：
 
-- 驱动项目：2.4 GHz / 5 GHz 各主 + 扩展 SSID 冷启动通过；WPA2/WPA3/PMF 组合 13/13 通过；
+- 作者的驱动项目验证：2.4 GHz / 5 GHz 各主 + 扩展 SSID 冷启动通过；WPA2/WPA3/PMF 组合 13/13 通过；
   每 radio 8 BSS（全机 16 SSID）可建立；30 分钟连续压力无 Oops/WARNING；吞吐与限制见下。
 - 本仓库 v0.1.0：在 TYFZA1 上刷入并冷启动，两个 radio 各 2 个 BSS 自动上线，
   `MBID_MAX=7 MBID_EN=0x0003`；临时添加 `phy0-ap2` 后 `MBID_EN=0x0007`、dmesg 出现
