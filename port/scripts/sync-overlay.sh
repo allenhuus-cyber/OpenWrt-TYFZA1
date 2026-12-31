@@ -84,6 +84,7 @@ while IFS= read -r setting; do
         '# CONFIG_PACKAGE_'*' is not set') option=${setting#\# }; option=${option%% *} ;;
         *) continue ;;
     esac
+    if grep -qxF "$setting" "$CONFIG_NEW"; then continue; fi
     sed -i "/^$option=/d; /^# $option is not set$/d" "$CONFIG_NEW"
     printf '%s\n' "$setting" >> "$CONFIG_NEW"
 done < "$PORT/configs/tyfza1-compat.config"
