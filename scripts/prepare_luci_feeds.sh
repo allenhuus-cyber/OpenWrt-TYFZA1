@@ -37,7 +37,7 @@ if [ -e "$TREE/package/luci-theme-argon" ] && [ ! -L "$TREE/package/luci-theme-a
 fi
 ln -sfn "$ARGON" "$TREE/package/luci-theme-argon"
 ./scripts/feeds update packages luci
-copy_if_changed "$P/port/host-patches/190-ttyd-foreign-uv-loop.patch" feeds/packages/utils/ttyd/patches/
+copy_if_changed "$P/port/host-patches/190-ttyd-foreign-uv-loop.patch" feeds/packages/utils/ttyd/patches/190-ttyd-foreign-uv-loop.patch
 for change in 191-ttyd-package-defaults.patch 194-samba4-share-defaults.patch \
     195-openvswitch-crc32c.patch 196-batman-native-cfg80211.patch; do
     defaults="$P/port/host-patches/$change"
@@ -46,8 +46,15 @@ done
 sh "$P/port/scripts/apply-luci-patches.sh" "$TREE"
 printf '%s\n' "$PACKAGES" | xargs ./scripts/feeds install cgi-io luasrcdiet luci
 # Existing build trees retain .config; select the new default there as well.
-sed -i '/^CONFIG_PACKAGE_luci-theme-argon=/d; /^# CONFIG_PACKAGE_luci-theme-argon is not set$/d; /^CONFIG_PACKAGE_luci-i18n-argon-config-zh-cn=/d; /^# CONFIG_PACKAGE_luci-i18n-argon-config-zh-cn is not set$/d' .config
-printf '%s\n' 'CONFIG_PACKAGE_luci-theme-argon=y' 'CONFIG_PACKAGE_luci-i18n-argon-config-zh-cn=y' >> .config
+CONFIG_NEW="$TREE/.config.lucifeeds"
+cp "$TREE/.config" "$CONFIG_NEW"
+sed -i '/^CONFIG_PACKAGE_luci-theme-argon=/d; /^# CONFIG_PACKAGE_luci-theme-argon is not set$/d; /^CONFIG_PACKAGE_luci-i18n-argon-config-zh-cn=/d; /^# CONFIG_PACKAGE_luci-i18n-argon-config-zh-cn is not set$/d' "$CONFIG_NEW"
+printf '%s\n' 'CONFIG_PACKAGE_luci-theme-argon=y' 'CONFIG_PACKAGE_luci-i18n-argon-config-zh-cn=y' >> "$CONFIG_NEW"
 # Each LuCI app owns its translation catalog; base and theme catalogs do not cover it.
-sed -i '/^CONFIG_LUCI_LANG_zh_Hans=/d; /^# CONFIG_LUCI_LANG_zh_Hans is not set$/d' .config
-printf '%s\n' 'CONFIG_LUCI_LANG_zh_Hans=y' >> .config
+sed -i '/^CONFIG_LUCI_LANG_zh_Hans=/d; /^# CONFIG_LUCI_LANG_zh_Hans is not set$/d' "$CONFIG_NEW"
+printf '%s\n' 'CONFIG_LUCI_LANG_zh_Hans=y' >> "$CONFIG_NEW"
+if ! cmp -s "$TREE/.config" "$CONFIG_NEW"; then
+    mv "$CONFIG_NEW" "$TREE/.config"
+else
+    rm -f "$CONFIG_NEW"
+fi

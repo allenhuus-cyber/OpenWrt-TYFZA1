@@ -49,39 +49,47 @@ rm -f "$TREE/package/system/rpcd/patches/132-rpcd-scan-pause.patch"
 copy_if_changed "$PORT/host-patches/133-rpcd-async-scan.patch" \
     "$TREE/package/system/rpcd/patches/133-rpcd-async-scan.patch"
 mkdir -p "$TREE/package/system/apk/patches" "$TREE/package/libs/uclient/patches"
-copy_if_changed "$PORT/host-patches/192-apk-openwrt-mirror.patch" "$TREE/package/system/apk/patches/"
-copy_if_changed "$PORT/host-patches/193-uclient-connect-message.patch" "$TREE/package/libs/uclient/patches/"
+copy_if_changed "$PORT/host-patches/192-apk-openwrt-mirror.patch" "$TREE/package/system/apk/patches/192-apk-openwrt-mirror.patch"
+copy_if_changed "$PORT/host-patches/193-uclient-connect-message.patch" "$TREE/package/libs/uclient/patches/193-uclient-connect-message.patch"
 # iperf3 GRO uses the per-stream blocking receive worker, like ordinary UDP.
 if [ -d "$TREE/feeds/packages/net/iperf3" ]; then
     mkdir -p "$TREE/feeds/packages/net/iperf3/patches"
-    cp "$PORT/../tools/iperf-pon/iperf3-gro-blocking.patch" \
+    copy_if_changed "$PORT/../tools/iperf-pon/iperf3-gro-blocking.patch" \
         "$TREE/feeds/packages/net/iperf3/patches/900-gro-blocking.patch"
 fi
 if [ -d "$TREE/feeds/luci/modules/luci-mod-status" ]; then
     sh "$PORT/scripts/apply-luci-patches.sh" "$TREE"
 fi
+CONFIG_NEW="$TREE/.config.overlay"
 if [ -n "${TYFZA1_CONFIG:-}" ]; then
-    cp "$TYFZA1_CONFIG" "$TREE/.config"
-elif [ ! -s "$TREE/.config" ]; then
-    cp "$PORT/configs/tyfza1-boot.config" "$TREE/.config"
+    cp "$TYFZA1_CONFIG" "$CONFIG_NEW"
+elif [ -s "$TREE/.config" ]; then
+    cp "$TREE/.config" "$CONFIG_NEW"
+else
+    cp "$PORT/configs/tyfza1-boot.config" "$CONFIG_NEW"
 fi
 VERSION=$(cat "$PORT/../VERSION")
 # Keep package choices, but always identify firmware by the project version.
-sed -i '/^CONFIG_VERSIONOPT=/d; /^# CONFIG_VERSIONOPT is not set$/d; /^CONFIG_VERSION_NUMBER=/d; /^CONFIG_VERSION_REPO=/d; /^CONFIG_SIGNED_PACKAGES=/d; /^# CONFIG_SIGNED_PACKAGES is not set$/d; /^CONFIG_SIGN_EACH_PACKAGE=/d; /^# CONFIG_SIGN_EACH_PACKAGE is not set$/d' "$TREE/.config"
-printf 'CONFIG_VERSIONOPT=y\nCONFIG_VERSION_NUMBER="%s"\n' "$VERSION" >> "$TREE/.config"
-printf 'CONFIG_VERSION_REPO="https://downloads.openwrt.org/snapshots"\nCONFIG_SIGNED_PACKAGES=y\nCONFIG_SIGN_EACH_PACKAGE=y\n' >> "$TREE/.config"
+sed -i '/^CONFIG_VERSIONOPT=/d; /^# CONFIG_VERSIONOPT is not set$/d; /^CONFIG_VERSION_NUMBER=/d; /^CONFIG_VERSION_REPO=/d; /^CONFIG_SIGNED_PACKAGES=/d; /^# CONFIG_SIGNED_PACKAGES is not set$/d; /^CONFIG_SIGN_EACH_PACKAGE=/d; /^# CONFIG_SIGN_EACH_PACKAGE is not set$/d' "$CONFIG_NEW"
+printf 'CONFIG_VERSIONOPT=y\nCONFIG_VERSION_NUMBER="%s"\n' "$VERSION" >> "$CONFIG_NEW"
+printf 'CONFIG_VERSION_REPO="https://downloads.openwrt.org/snapshots"\nCONFIG_SIGNED_PACKAGES=y\nCONFIG_SIGN_EACH_PACKAGE=y\n' >> "$CONFIG_NEW"
 # Keep the common plugin dependencies in existing and custom build configs.
 while IFS= read -r setting; do
     case "$setting" in
         CONFIG_PACKAGE_*=m)
             option=${setting%%=*}
-            if grep -qxF "$option=y" "$TREE/.config"; then continue; fi
+            if grep -qxF "$option=y" "$CONFIG_NEW"; then continue; fi
             ;;
         CONFIG_PACKAGE_*=y) option=${setting%%=*} ;;
         '# CONFIG_PACKAGE_'*' is not set') option=${setting#\# }; option=${option%% *} ;;
         *) continue ;;
     esac
-    sed -i "/^$option=/d; /^# $option is not set$/d" "$TREE/.config"
-    printf '%s\n' "$setting" >> "$TREE/.config"
+    sed -i "/^$option=/d; /^# $option is not set$/d" "$CONFIG_NEW"
+    printf '%s\n' "$setting" >> "$CONFIG_NEW"
 done < "$PORT/configs/tyfza1-compat.config"
+if ! cmp -s "$TREE/.config" "$CONFIG_NEW" 2>/dev/null; then
+    mv "$CONFIG_NEW" "$TREE/.config"
+else
+    rm -f "$CONFIG_NEW"
+fi
 echo "Applied RTL9617C overlay to $TREE at $PIN"

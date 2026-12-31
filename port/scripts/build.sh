@@ -38,7 +38,12 @@ if [ -x /usr/lib/llvm-18/bin/clang ] && [ -x /usr/lib/llvm-18/bin/llc ] &&
     sed -i '/^# CONFIG_DEVEL is not set$/d; /^CONFIG_DEVEL=/d' .config
     printf '%s\n' CONFIG_DEVEL=y CONFIG_BPF_TOOLCHAIN_HOST=y 'CONFIG_BPF_TOOLCHAIN_HOST_PATH="/usr/lib/llvm-18"' >> .config
 fi
+CONFIG_SUM_BEFORE=$(sha256sum .config | cut -d' ' -f1)
+CONFIG_MTIME_BEFORE=$(stat -c %Y .config)
 make defconfig
+if [ "$(sha256sum .config | cut -d' ' -f1)" = "$CONFIG_SUM_BEFORE" ]; then
+    touch -d "@$CONFIG_MTIME_BEFORE" .config
+fi
 for package in luci-app-tyfza1-pon luci-theme-argon luci-i18n-argon-config-zh-cn; do
     grep -qx "CONFIG_PACKAGE_$package=y" .config || {
         echo "Required firmware package missing after defconfig: $package" >&2
