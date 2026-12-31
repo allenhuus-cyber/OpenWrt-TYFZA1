@@ -1,8 +1,6 @@
 name: Build TYFZA1 firmware
 
 on:
-  push:
-    tags: ['v*']
   workflow_dispatch:
     inputs:
       release_tag:

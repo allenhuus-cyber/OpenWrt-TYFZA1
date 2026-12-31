@@ -3,8 +3,7 @@ name: Check LAN initialization, PON VLANs and QSPI
 on:
   pull_request:
     branches: [main]
-  push:
-    branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read

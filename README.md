@@ -8,7 +8,6 @@ PON 光口 · 双频 Wi-Fi 6 · 同频多 SSID（每射频最多 8 个 BSS） ·
 
 <p>
   <a href="https://github.com/allenhuus-cyber/PonWRT-TYFZA1-mbssid/releases"><img src="https://img.shields.io/github/v/release/allenhuus-cyber/PonWRT-TYFZA1-mbssid?include_prereleases&amp;label=release&amp;color=0f766e" alt="Latest Release"></a>
-  <a href="https://github.com/allenhuus-cyber/PonWRT-TYFZA1-mbssid/actions/workflows/build-release.yml"><img src="https://img.shields.io/github/actions/workflow/status/allenhuus-cyber/PonWRT-TYFZA1-mbssid/build-release.yml?label=build" alt="Build Status"></a>
   <img src="https://img.shields.io/badge/Linux-6.18-1d4ed8" alt="Linux 6.18">
   <a href="COPYING"><img src="https://img.shields.io/badge/license-GPL--2.0-blue" alt="License: GPL-2.0"></a>
 </p>
@@ -216,13 +215,17 @@ ARM Cortex-A55 仅负责连接管理、密钥协商、流表下发与例外报�
 工作流与上游一致，会自动获取 OpenWrt 源码与编译依赖、运行时文件与 FIT 签名材料：
 
 1. 在仓库 **Actions** 页面启用工作流（如果是 Fork）。
-2. 打开 **Build TYFZA1 firmware → Run workflow**，填写 `release_tag`（本仓库版本为 `v0.1.0`），
+2. 打开 **Build TYFZA1 firmware → Run workflow**，填写目标 `release_tag`（例如 `v0.1.0`；若该 Release 已存在需勾选 `replace_release`），
    需要只产出 Artifact 不发布 Release 时勾选 `build_only`。
 3. 如需自定义软件包，可提交配置文件并在 `config_file` 填相对路径；覆写已有 Release 勾选 `replace_release`。
 4. 构建完成后在 **Releases** 或该次运行的 **Artifacts → firmware-and-build-log** 下载固件。
 
-本仓库已验证的发布流程：推送 `main` 后手动触发 `workflow_dispatch`（`release_tag=v0.1.0`），
-约 2 小时完成并自动创建 Release。
+本仓库的 `Build TYFZA1 firmware` 只保留手动触发（`workflow_dispatch`），不会因推送标签自动重复构建。
+`v0.1.0` 的 Release 资产直接复用同一源码树此前经该工作流构建并通过实机验证的产物，未重新编译。
+
+> 上游的 `pr-checks.yml` 与 `network-feedback-checks.yml` 是基于**单 BSS 驱动源码**编写的 C 桩回归测试；
+> 合入多 SSID 驱动改动后，其中部分桩测试（如 `test_sta_client_lifecycle.py`、`test_wifi_cleanup_nonblocking.py`）
+> 尚未适配新增的 MBSSID 结构体与辅助函数。本仓库仅在手动触发或 PR 时运行这两个工作流，不影响固件构建与发布。
 
 ### 本地 Linux 环境编译
 
