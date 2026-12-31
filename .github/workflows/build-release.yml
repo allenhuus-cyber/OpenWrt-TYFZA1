@@ -85,6 +85,13 @@ jobs:
         run: |
           python3 scripts/test_ubi_storage.py
           python3 scripts/test_storage_boards.py
+      - name: Restore OpenWrt build tree
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: sources/openwrt
+          key: openwrt-tree-${{ runner.os }}-v1-${{ hashFiles('port/sources.lock.json', 'configs/feeds.conf', 'port/configs/tyfza1-boot.config', 'port/configs/tyfza1-compat.config') }}-${{ github.sha }}
+          restore-keys: |
+            openwrt-tree-${{ runner.os }}-v1-${{ hashFiles('port/sources.lock.json', 'configs/feeds.conf', 'port/configs/tyfza1-boot.config', 'port/configs/tyfza1-compat.config') }}-
       - name: Obtain locked OpenWrt source
         run: sh port/scripts/prepare.sh sources/openwrt
       - name: Verify sysupgrade board identities
