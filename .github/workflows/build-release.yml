@@ -36,8 +36,6 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
       REPLACE_RELEASE: ${{ inputs.replace_release && 'true' || 'false' }}
-      CCACHE_DIR: ${{ github.workspace }}/sources/openwrt/.ccache
-      CCACHE_MAXSIZE: 4G
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -71,7 +69,7 @@ jobs:
       - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential ccache busybox clang-18 llvm-18 lld-18 flex bison gawk \
+          sudo apt-get install -y build-essential busybox clang-18 llvm-18 lld-18 flex bison gawk \
             gettext git libncurses-dev libssl-dev python3 python3-setuptools rsync unzip \
             zlib1g-dev file wget curl device-tree-compiler u-boot-tools swig \
             libelf-dev python3-pyelftools python3-dev libfuse-dev pkgconf
@@ -100,13 +98,6 @@ jobs:
         with:
           path: sources/openwrt/dl
           key: openwrt-downloads-${{ runner.os }}-${{ hashFiles('port/sources.lock.json', 'configs/feeds.conf') }}
-      - name: Restore ccache
-        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
-        with:
-          path: sources/openwrt/.ccache
-          key: openwrt-ccache-${{ runner.os }}-v1-${{ github.sha }}
-          restore-keys: |
-            openwrt-ccache-${{ runner.os }}-v1-
       - name: Obtain common runtime inputs and signing key
         env:
           FIT_SIGNING_KEY: ${{ secrets.TYFZA1_FIT_SIGNING_KEY }}
@@ -135,9 +126,6 @@ jobs:
         run: |
           export PATH="/usr/lib/llvm-18/bin:$PATH"
           sh port/scripts/build.sh sources/openwrt "$(nproc)" 2>&1 | tee artifacts/build.log
-      - name: Show ccache statistics
-        if: always()
-        run: ccache --show-stats || true
       - name: Verify built board variants
         run: |
           kernel=$(python3 port/tools/project_paths.py --kernel-directory sources/openwrt)
