@@ -7,7 +7,7 @@
 PON 光口 · 双频 Wi-Fi 6 · 同频多 SSID（每射频最多 8 个 BSS） · 双 PE 硬件加速 · 单镜像双机型
 
 <p>
-  <a href="https://github.com/allenhuus-cyber/PonWRT-TYFZA1-mbssid/releases"><img src="https://img.shields.io/github/v/release/allenhuus-cyber/PonWRT-TYFZA1-mbssid?include_prereleases&amp;label=release&amp;color=0f766e" alt="Latest Release"></a>
+  <a href="https://github.com/allenhuus-cyber/OpenWrt-TYFZA1/releases"><img src="https://img.shields.io/github/v/release/allenhuus-cyber/OpenWrt-TYFZA1?include_prereleases&amp;label=release&amp;color=0f766e" alt="Latest Release"></a>
   <img src="https://img.shields.io/badge/Linux-6.18-1d4ed8" alt="Linux 6.18">
   <a href="COPYING"><img src="https://img.shields.io/badge/license-GPL--2.0-blue" alt="License: GPL-2.0"></a>
 </p>
@@ -33,7 +33,7 @@ PON 光口 · 双频 Wi-Fi 6 · 同频多 SSID（每射频最多 8 个 BSS） ·
 
 | 项目 | 说明 |
 | :--- | :--- |
-| 本仓库 | `allenhuus-cyber/PonWRT-TYFZA1-mbssid`，版本代号 **0.1.0** |
+| 本仓库 | `allenhuus-cyber/OpenWrt-TYFZA1`，版本代号 **0.1.0** |
 | 固件上游 | [`LeoooChen/PonWRT-TYFZA1`](https://github.com/LeoooChen/PonWRT-TYFZA1) `7655bfe`（`v0.9.5-beta`，OpenWrt `r0-79bc56c`，Linux `6.18.55`，`rtl9617c/generic`） |
 | 多 SSID 驱动 | 本项目作者开发，已并入本仓库随固件编译（来源提交 `d4182cf` / v0.1.1，原独立驱动仓库不再单独维护） |
 | 与上游差异 | 仅合并驱动 5 个文件（`beacon.h`、`monitor.h`、`pci.c`、`role.h`、`port0.h`），并更新 `VERSION`、文档与工作流触发；其余代码与上游一致 |
@@ -94,7 +94,7 @@ v0.9.3 及更早的升级程序拒绝超过 32.09 MiB 的 rootfs。
 
 ## 安装与升级
 
-前往 **[Releases](https://github.com/allenhuus-cyber/PonWRT-TYFZA1-mbssid/releases)** 下载：
+前往 **[Releases](https://github.com/allenhuus-cyber/OpenWrt-TYFZA1/releases)** 下载：
 
 | 文件 | 用途 |
 | :--- | :--- |
@@ -151,6 +151,6 @@ sh scripts/package_release.sh sources/openwrt artifacts/release
 
 ## 反馈与许可
 
-- 问题反馈：本仓库 [Issues](https://github.com/allenhuus-cyber/PonWRT-TYFZA1-mbssid/issues)；上游固件通用问题也可参考 [上游 Issues](https://github.com/LeoooChen/PonWRT-TYFZA1/issues)
+- 问题反馈：本仓库 [Issues](https://github.com/allenhuus-cyber/OpenWrt-TYFZA1/issues)；上游固件通用问题也可参考 [上游 Issues](https://github.com/LeoooChen/PonWRT-TYFZA1/issues)
 - 固件上游：[LeoooChen/PonWRT-TYFZA1](https://github.com/LeoooChen/PonWRT-TYFZA1)；开源基础：[OpenWrt](https://github.com/openwrt/openwrt)、[PonWrt](https://github.com/pbs05/ponwrt)、[openwrt-pon-userspace](https://github.com/pbs05/openwrt-pon-userspace)
 - 本项目采用 [GNU GPL v2](COPYING) 开源；多 SSID 驱动由本项目作者开发。
