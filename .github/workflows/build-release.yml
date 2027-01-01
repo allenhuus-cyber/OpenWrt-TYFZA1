@@ -91,9 +91,9 @@ jobs:
           path: sources/openwrt
           # Key tracks only inputs that shape the build tree, so doc-only or
           # workflow commits reuse the existing cache without re-saving 8 GB.
-          key: openwrt-tree-${{ runner.os }}-v1-${{ hashFiles('port/sources.lock.json', 'configs/feeds.conf') }}-${{ hashFiles('port/**', 'configs/**', 'tools/**', 'VERSION', 'scripts/prepare_luci_feeds.sh') }}
+          key: openwrt-tree-${{ runner.os }}-v1-${{ hashFiles('port/sources.lock.json', 'configs/feeds.conf', 'port/configs/tyfza1-boot.config', 'port/configs/tyfza1-compat.config') }}-${{ hashFiles('port/**', 'configs/**', 'tools/**', 'VERSION', 'scripts/prepare_luci_feeds.sh') }}
           restore-keys: |
-            openwrt-tree-${{ runner.os }}-v1-${{ hashFiles('port/sources.lock.json', 'configs/feeds.conf') }}-
+            openwrt-tree-${{ runner.os }}-v1-${{ hashFiles('port/sources.lock.json', 'configs/feeds.conf', 'port/configs/tyfza1-boot.config', 'port/configs/tyfza1-compat.config') }}-
       - name: Obtain locked OpenWrt source
         run: sh port/scripts/prepare.sh sources/openwrt
       - name: Verify sysupgrade board identities
