@@ -16,14 +16,16 @@ test "$(git -C "$TREE" rev-parse HEAD)" = "$PIN" || {
     exit 1
 }
 sh "$PORT/scripts/apply-openwrt-patches.sh" "$TREE"
-mkdir -p "$TREE/target/linux/rtl9617c"
-rsync -a --checksum --delete "$PORT/overlay/target/linux/rtl9617c/" "$TREE/target/linux/rtl9617c/"
-mkdir -p "$TREE/package/luci-app-tyfza1-pon"
-rsync -a --checksum --delete "$PORT/packages/luci-app-tyfza1-pon/" "$TREE/package/luci-app-tyfza1-pon/"
-mkdir -p "$TREE/package/tyfza1-pon-control"
-rsync -a --checksum --delete "$PORT/packages/tyfza1-pon-control/" "$TREE/package/tyfza1-pon-control/"
-mkdir -p "$TREE/package/tyfza1-storage"
-rsync -a --checksum --delete "$PORT/packages/tyfza1-storage/" "$TREE/package/tyfza1-storage/"
+# Mirror overlays with content comparison that leaves unchanged files and
+# directories untouched (rsync --checksum still resets mtimes from the fresh
+# git checkout, which invalidates OpenWrt's mtime-based kernel stamps).
+sync_tree() {
+    python3 "$PORT/scripts/sync_overlay_tree.py" "$1" "$2"
+}
+sync_tree "$PORT/overlay/target/linux/rtl9617c" "$TREE/target/linux/rtl9617c"
+sync_tree "$PORT/packages/luci-app-tyfza1-pon" "$TREE/package/luci-app-tyfza1-pon"
+sync_tree "$PORT/packages/tyfza1-pon-control" "$TREE/package/tyfza1-pon-control"
+sync_tree "$PORT/packages/tyfza1-storage" "$TREE/package/tyfza1-storage"
 copy_if_changed "$PORT/host-patches/211-dnsmasq-ubus-lifetime.patch" \
     "$TREE/package/network/services/dnsmasq/patches/211-dnsmasq-ubus-lifetime.patch"
 # hostapd patches apply to its unpacked source, not the OpenWrt tree root.

@@ -38,11 +38,31 @@ if [ -x /usr/lib/llvm-18/bin/clang ] && [ -x /usr/lib/llvm-18/bin/llc ] &&
     sed -i '/^# CONFIG_DEVEL is not set$/d; /^CONFIG_DEVEL=/d' .config
     printf '%s\n' CONFIG_DEVEL=y CONFIG_BPF_TOOLCHAIN_HOST=y 'CONFIG_BPF_TOOLCHAIN_HOST_PATH="/usr/lib/llvm-18"' >> .config
 fi
-CONFIG_SUM_BEFORE=$(sha256sum .config | cut -d' ' -f1)
-CONFIG_MTIME_BEFORE=$(stat -c %Y .config)
-make defconfig
-if [ "$(sha256sum .config | cut -d' ' -f1)" = "$CONFIG_SUM_BEFORE" ]; then
-    touch -d "@$CONFIG_MTIME_BEFORE" .config
+# Skip the defconfig round-trip when nothing that shapes the configuration
+# changed since the last successful run; the cached tree already carries the
+# matching .config and generated tmp/.package*.in files.
+CONFIG_STAMP_VERSION=2
+CONFIG_STAMP_FILE=tmp/.ci-config.stamp
+CONFIG_STATE=$({
+    printf '%s\n' "$CONFIG_STAMP_VERSION"
+    cat "$PROJECT/VERSION" "$PORT/configs/tyfza1-boot.config" \
+        "$PORT/configs/tyfza1-compat.config" "$TREE/feeds.conf" \
+        "$PROJECT/port/sources.lock.json"
+    if [ -n "${TYFZA1_CONFIG:-}" ] && [ -f "$TYFZA1_CONFIG" ]; then
+        cat "$TYFZA1_CONFIG"
+    fi
+} | sha256sum | cut -d' ' -f1)
+if [ -s .config ] && [ -f "$CONFIG_STAMP_FILE" ] &&
+    [ "$(cat "$CONFIG_STAMP_FILE")" = "$CONFIG_STATE" ]; then
+    echo "OpenWrt .config already matches inputs; skipping defconfig"
+else
+    CONFIG_SUM_BEFORE=$(sha256sum .config | cut -d' ' -f1)
+    CONFIG_MTIME_BEFORE=$(stat -c %Y .config)
+    make defconfig
+    if [ "$(sha256sum .config | cut -d' ' -f1)" = "$CONFIG_SUM_BEFORE" ]; then
+        touch -d "@$CONFIG_MTIME_BEFORE" .config
+    fi
+    CONFIG_DEFCONFIG_RAN=1
 fi
 for package in luci-app-tyfza1-pon luci-theme-argon luci-i18n-argon-config-zh-cn; do
     grep -qx "CONFIG_PACKAGE_$package=y" .config || {
@@ -66,6 +86,10 @@ while IFS= read -r setting; do
             ;;
     esac
 done < "$PORT/configs/tyfza1-compat.config"
+if [ "${CONFIG_DEFCONFIG_RAN:-0}" = 1 ]; then
+    mkdir -p tmp
+    printf '%s\n' "$CONFIG_STATE" > "$CONFIG_STAMP_FILE"
+fi
 if [ "$REGDB_PATCHED" = 1 ]; then
     make package/firmware/wireless-regdb/clean
 fi
@@ -84,5 +108,27 @@ else
     python3 "$PROJECT/tools/prepare_pon_runtime.py" "$TREE/files" \
         --stock "${TYFZA1_STOCK_INPUTS:-$PROJECT/analysis/private/live-files}"
     python3 "$PROJECT/tools/prepare_wifi_runtime.py" "$TREE/files" --openwrt-tree "$TREE"
+fi
+# Report which inputs would invalidate the cached kernel stamps so future
+# incremental builds can be diagnosed from artifacts/build.log.
+DIAG_LINUX_DIR=$(ls -d build_dir/target-*/linux-rtl9617c/linux-6.18.55 2>/dev/null | head -n 1 || true)
+if [ -n "${DIAG_LINUX_DIR:-}" ]; then
+    echo "== ci cache state =="
+    stat -c '%y %n' .config tmp/.packageinfo "$DIAG_LINUX_DIR/.configured" "$DIAG_LINUX_DIR/.config" 2>/dev/null || true
+    if [ -f "$DIAG_LINUX_DIR/.configured" ]; then
+        echo "-- inputs newer than kernel .configured --"
+        find target/linux/generic/config-* target/linux/rtl9617c/config-* \
+            tmp/.packageinfo .config scripts/kconfig.pl \
+            scripts/package-metadata.pl scripts/metadata.pm \
+            include/kernel-defaults.mk include/kernel-build.mk \
+            -maxdepth 0 -newer "$DIAG_LINUX_DIR/.configured" \
+            -printf '%TY-%Tm-%Td %TH:%TM:%TS %p\n' 2>/dev/null | head -n 20 || true
+        echo "-- kernel prepared stamp --"
+        ls -l --time-style=full-iso "$DIAG_LINUX_DIR"/.prepared_* 2>/dev/null | head -n 3 || true
+        echo "-- newest overlay files in target/linux --"
+        find target/linux/rtl9617c -type f -newer "$DIAG_LINUX_DIR/.configured" \
+            -printf '%TY-%Tm-%Td %TH:%TM:%TS %p\n' 2>/dev/null | sort | tail -n 10 || true
+    fi
+    echo "== end ci cache state =="
 fi
 make -j"$JOBS" world
