@@ -111,7 +111,7 @@ else
 fi
 # Report which inputs would invalidate the cached kernel stamps so future
 # incremental builds can be diagnosed from artifacts/build.log.
-DIAG_LINUX_DIR=$(ls -d build_dir/target-*/linux-rtl9617c/linux-6.18.55 2>/dev/null | head -n 1 || true)
+DIAG_LINUX_DIR=$(python3 "$PORT/tools/project_paths.py" --kernel-directory "$TREE" 2>/dev/null || true)
 if [ -n "${DIAG_LINUX_DIR:-}" ]; then
     echo "== ci cache state =="
     stat -c '%y %n' .config tmp/.packageinfo "$DIAG_LINUX_DIR/.configured" "$DIAG_LINUX_DIR/.config" 2>/dev/null || true
