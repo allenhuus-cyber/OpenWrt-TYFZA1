@@ -29,8 +29,11 @@ for i, (value, kind) in enumerate(values.items(), 1):
         replacement = '<REDACTED-%s>' % kind
     substitutions[value] = replacement
 
-paths = [root / n for n in ('README.md', 'COPYING', 'LICENSE', 'VERSION', '.gitignore', '.gitmodules')]
-for directory in ('.github', 'port', 'scripts', 'tools', 'configs', 'manifests'):
+paths = [root / n for n in (
+    'README.md', 'COPYING', 'LICENSE', 'VERSION', '.gitignore', '.editorconfig',
+    'RELEASE_NOTES.md', 'NOTICE.md', 'CONTRIBUTING.md', 'SECURITY.md', 'CODE_OF_CONDUCT.md',
+)]
+for directory in ('.github', 'assets', 'configs', 'docs', 'manifests', 'port', 'scripts', 'tools'):
     paths += sorted((root / directory).rglob('*'))
 copied = 0
 for source in paths:
@@ -38,9 +41,10 @@ for source in paths:
         continue
     if source.name.lower().startswith('readme') and source != root / 'README.md':
         continue
-    if source.name.startswith('.') and source.name not in ('.gitignore', '.gitmodules'):
+    if source.name.startswith('.') and source.name not in ('.gitignore', '.editorconfig'):
         continue
-    if source.suffix in ('.pyc', '.bin', '.ko', '.o', '.so', '.pem', '.key', '.mod') or source.name.endswith('.mod.c'):
+    if source.suffix.lower() in ('.pyc', '.bin', '.ko', '.o', '.so', '.pem', '.key', '.mod',
+                                 '.png', '.jpg', '.jpeg', '.gz', '.zip', '.xz') or source.name.endswith('.mod.c'):
         continue
     if source.name in ('modules.order', 'Module.symvers'):
         continue

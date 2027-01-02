@@ -1,0 +1,95 @@
+name: 问题反馈
+description: 报告固件使用中的 Bug 或异常现象
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈！请尽量填写完整信息，方便快速定位问题。
+        提交前请确认已移除 SN、MAC、PPPoE 账号密码、Wi-Fi 密码等敏感信息。
+        上游固件已知问题请先查看 [已知问题与限制](https://github.com/allenhuus-cyber/OpenWrt-TYFZA1/blob/main/docs/upstream-known-issues.md)。
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: 问题描述
+      description: 发生了什么？你期望的结果是什么？
+      placeholder: 例如：5 GHz 频繁断开，dmesg 出现……
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      description: 请按顺序写明操作，以及问题出现的频率（必现 / 偶现）。
+      placeholder: |
+        1. 全新刷入固件并完成基础配置
+        2. 打开 LuCI → 网络 → 无线 ……
+        3. ……
+    validations:
+      required: true
+
+  - type: dropdown
+    id: hardware
+    attributes:
+      label: 硬件版本
+      description: 首次刷机时在 U-Boot「OpenWrt 启动配置」中选择的机型
+      options:
+        - 全千兆版（conf-1，4× 千兆口）
+        - 2.5G 口版（conf-0，1× 2.5G + 3× 千兆）
+        - 不确定
+    validations:
+      required: true
+
+  - type: input
+    id: firmware-version
+    attributes:
+      label: 固件版本
+      description: 可在 LuCI 状态页或 SSH 执行 `cat /etc/openwrt_release` 查看
+      placeholder: 例如：0.1.0
+    validations:
+      required: true
+
+  - type: input
+    id: uboot-version
+    attributes:
+      label: U-Boot 版本与刷机方式
+      description: 例如：U-Boot 1.8 恢复网页首次刷入 / 从 v0.9.5-beta 保留配置升级
+      placeholder: 例如：U-Boot 1.8，sysupgrade 保留配置升级
+
+  - type: input
+    id: network
+    attributes:
+      label: 网络环境
+      description: 运营商、PON 制式（10G-EPON / XG-PON / XGS-PON / EPON）与 WAN 类型（DHCP / PPPoE），与线路相关时必填
+      placeholder: 例如：电信 XG-PON，PPPoE
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: 相关日志
+      description: 可执行 `dmesg | tail -100`、`logread | tail -100`，或导出 LuCI「系统 → 日志」。请脱敏后粘贴。
+      render: shell
+    validations:
+      required: false
+
+  - type: textarea
+    id: extra
+    attributes:
+      label: 补充信息
+      description: 截图、配置差异（`uci show` 片段）、出现频率、是否关闭硬件加速后复现等
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: 确认项
+      options:
+        - label: 我已搜索过现有 Issue，没有相同问题
+          required: true
+        - label: 我已查看《已知问题与限制》，确认不是上游已记录的问题
+          required: true
+        - label: 我已移除日志、截图和配置中的 SN、MAC、账号密码等敏感信息
+          required: true

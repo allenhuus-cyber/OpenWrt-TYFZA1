@@ -4,6 +4,7 @@
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
 import unittest
 
 from release_notes import extract_notes
@@ -65,7 +66,8 @@ class ReleaseNotesTest(unittest.TestCase):
     def test_cli(self):
         version = (PROJECT / 'VERSION').read_text().strip()
         command = [sys.executable, str(PROJECT / 'scripts/release_notes.py')]
-        result = subprocess.run(command + ['v' + version], capture_output=True, text=True, cwd='/tmp')
+        result = subprocess.run(command + ['v' + version], capture_output=True, text=True,
+                                cwd=tempfile.gettempdir())
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout, extract_notes(
             (PROJECT / 'RELEASE_NOTES.md').read_text(encoding='utf-8'), version))

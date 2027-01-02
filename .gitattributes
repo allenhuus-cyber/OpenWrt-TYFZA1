@@ -1,2 +1,7 @@
+# Normalize text files to LF in the repository and on checkout.
+* text=auto eol=lf
+*.png binary
+*.patch -text
+
 # Unified patch context contains its own leading space and source indentation.
 port/**/*.patch -whitespace

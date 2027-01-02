@@ -1,14 +1,12 @@
+# Local build outputs, logs and analysis data
 evidence/
 artifacts/
 logs/
-docs/
-**/README*
-!/README.md
 analysis/
+sources/
 __pycache__/
 *.pyc
 .venv/
-analysis/python-deps/
-analysis/radio-stock-power/
-analysis/radio-stock-download/
-analysis/radio-stock-lifecycle/
+*.swp
+.DS_Store
+Thumbs.db
