@@ -15,7 +15,7 @@
 ## 与上游的差异
 
 - 无线驱动：并入本项目作者开发的同频多 SSID 驱动改动，随固件编译。
-- 版本标识：本仓库版本号与固件内 `DISTRIB_RELEASE` 均为 `0.1.0`（`VERSION`）。
+- 版本标识：本仓库版本号与固件内 `DISTRIB_RELEASE` 均为 `0.1.1`（`VERSION`）。
 - 文档：README、RELEASE_NOTES 与 docs 由本仓库重写；上游发布记录归档在 `docs/upstream-release-notes.md`。
 - 除上述内容外，固件其余代码与上游基线提交一致；上游未修复的问题一并继承，见 `docs/upstream-known-issues.md`。
 

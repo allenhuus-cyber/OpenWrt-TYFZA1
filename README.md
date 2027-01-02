@@ -2,7 +2,7 @@
 
 # OpenWrt-TYFZA1
 
-**天翼 TYFZA1 光猫的原生 OpenWrt 固件 · v0.1.0**
+**天翼 TYFZA1 光猫的原生 OpenWrt 固件 · v0.1.1**
 
 PON 光口 · 双频 Wi-Fi 6 · 双 PE 硬件加速 · 同频 16 SSID
 
@@ -35,14 +35,14 @@ PON 光口 · 双频 Wi-Fi 6 · 双 PE 硬件加速 · 同频 16 SSID
 
 ## 项目简介
 
-**OpenWrt-TYFZA1** 是面向中国电信天翼 **TYFZA1**（Realtek RTL9617C 四核 Cortex-A55）光猫的原生 OpenWrt 固件，单镜像同时支持全千兆版与 2.5G 口版。本仓库基于上游 [`LeoooChen/PonWRT-TYFZA1`](https://github.com/LeoooChen/PonWRT-TYFZA1) `v0.9.5-beta`（`7655bfe`，OpenWrt `r0-79bc56c`，Linux `6.18.55`，`rtl9617c/generic`）定制，版本代号 **0.1.0**（独立版本号，**不是**上游版本）。
+**OpenWrt-TYFZA1** 是面向中国电信天翼 **TYFZA1**（Realtek RTL9617C 四核 Cortex-A55）光猫的原生 OpenWrt 固件，单镜像同时支持全千兆版与 2.5G 口版。本仓库基于上游 [`LeoooChen/PonWRT-TYFZA1`](https://github.com/LeoooChen/PonWRT-TYFZA1) `v0.9.5-beta`（`7655bfe`，OpenWrt `r0-79bc56c`，Linux `6.18.55`，`rtl9617c/generic`）定制，版本代号 **0.1.1**（独立版本号，**不是**上游版本）。
 
 后续版本均直接发布**编译好的固件**（见 [Releases](https://github.com/allenhuus-cyber/OpenWrt-TYFZA1/releases)），下载后按[安装与升级](#安装与升级)刷入即可，无需自行编译。
 
 | 项目 | 说明 |
 | :--- | :--- |
 | 固件上游 | `LeoooChen/PonWRT-TYFZA1` `7655bfe`（`v0.9.5-beta`） |
-| 本仓库版本 | `0.1.0`（固件内 `DISTRIB_RELEASE=0.1.0`） |
+| 本仓库版本 | `0.1.1`（固件内 `DISTRIB_RELEASE=0.1.1`） |
 | 与上游的核心差异 | 并入作者开发的同频多 SSID 无线驱动（`rtl_ax_ap` 5 个源码文件），随固件编译；其余与上游基线一致 |
 | 新增能力 | 每个 radio 最多 8 个 BSS（1 主 + 7 扩展），双频合计最多 16 个 SSID；扩展 SSID 在 LuCI 直接添加，无需另装驱动或安装包 |
 | 已知问题 | 上游未修复 BUG 一并继承，见 [docs/upstream-known-issues.md](docs/upstream-known-issues.md) |
@@ -252,7 +252,7 @@ v0.9.4 之前的旧升级程序对 rootfs 有 32.09 MiB 限制，需先过渡到
 
 1. **Fork** 本仓库，并在 Fork 仓库的 **Actions** 页面启用工作流；
 2. 打开 **Build TYFZA1 firmware → Run workflow**：
-   - `release_tag`：发布标签（如 `v0.1.0`，必须指向所选提交）；只编译时留空并勾选 `build_only`；
+   - `release_tag`：发布标签（如 `v0.1.1`，必须指向所选提交）；只编译时留空并勾选 `build_only`；
    - `config_file`：可选，仓库内自定义 OpenWrt 配置文件路径；
    - `replace_release`：重建并覆盖已存在的 Release 附件；
 3. 完成后在 **Releases** 或该次运行的 **Artifacts → firmware-and-build-log** 下载固件与日志。

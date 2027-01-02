@@ -34,7 +34,7 @@ workspace 构建，产物是静态链接的 aarch64 musl 可执行文件。
 OpenWrt 包通过 `Makefile` 调用固定工具链（CI 使用 rustc 1.96.1）：
 
 ```sh
-TYFZA1_FIRMWARE_VERSION=0.1.0 cargo build --release --locked \
+TYFZA1_FIRMWARE_VERSION=0.1.1 cargo build --release --locked \
     --target aarch64-unknown-linux-musl
 ```
 
