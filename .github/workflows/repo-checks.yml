@@ -24,3 +24,14 @@ jobs:
         run: python3 -c "import yaml" 2>/dev/null || python3 -m pip install --break-system-packages pyyaml
       - name: Run repository checks
         run: python3 scripts/check_repository.py
+  rust-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Install pinned Rust toolchain
+        run: rustup toolchain install 1.96.1 --profile minimal
+      - name: Run PON control-plane unit tests
+        run: |
+          TYFZA1_FIRMWARE_VERSION="$(tr -d '\r\n' < VERSION)" \
+            cargo +1.96.1 test --locked --manifest-path port/packages/tyfza1-pon-control/Cargo.toml --workspace

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise the actual ARM64 musl OAM process in an isolated Ubuntu network namespace."""
+"""Exercise the actual ARM64 musl OAM process (Rust static binary) in an isolated Ubuntu network namespace."""
 import argparse
 import json
 import os
@@ -16,9 +16,6 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--binary', type=Path, default=root / 'artifacts/oam-control/pon-oamd')
 parser.add_argument('--openwrt', type=Path, default=root / 'sources/openwrt')
 args = parser.parse_args()
-toolchain = args.openwrt / 'staging_dir/toolchain-aarch64_cortex-a55_gcc-14.4.0_musl'
-libraries = args.openwrt / 'staging_dir/target-aarch64_cortex-a55_musl/usr/lib'
-loader = toolchain / 'lib/libc.so'
 peer_mac = bytes.fromhex('021020304050')
 tests = []
 
@@ -69,8 +66,8 @@ with tempfile.TemporaryDirectory(dir=root / 'artifacts') as temporary:
         subprocess.run(command, check=True)
     sock = socket.socket(socket.AF_PACKET, socket.SOCK_RAW, socket.htons(0x8809))
     sock.bind(('olt', 0))
-    process = subprocess.Popen([str(loader), '--library-path', str(libraries) + ':' + str(toolchain / 'lib'),
-        str(args.binary), '--config-dir', str(config), '--mpcp-status', str(mpcp), '--state-dir', str(state)],
+    process = subprocess.Popen([str(args.binary), '--config-dir', str(config),
+        '--mpcp-status', str(mpcp), '--state-dir', str(state)],
         stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     try:
         waiting = status(state_file, lambda s: not s['registered'])
@@ -237,8 +234,8 @@ with tempfile.TemporaryDirectory(dir=root / 'artifacts') as temporary:
         assert expired['registered'] and expired['generation'] == live['generation'] + 1
         assert expired['auth_successes'] == 4
         tests.append('truncated, unsupported-code and unknown-OUI traffic cannot extend an accepted session')
-        duplicate = subprocess.run([str(loader), '--library-path', str(libraries) + ':' + str(toolchain / 'lib'),
-            str(args.binary), '--config-dir', str(config), '--mpcp-status', str(mpcp), '--state-dir', str(state)],
+        duplicate = subprocess.run([str(args.binary), '--config-dir', str(config),
+            '--mpcp-status', str(mpcp), '--state-dir', str(state)],
             capture_output=True, text=True)
         assert duplicate.returncode != 0
         tests.append('duplicate LLID daemon rejected')
@@ -253,6 +250,6 @@ with tempfile.TemporaryDirectory(dir=root / 'artifacts') as temporary:
             process.wait()
         sock.close()
 (root / 'logs/oam-daemon-netns-test.json').write_text(json.dumps({'binary': str(args.binary),
-    'runtime':'AArch64 OpenWrt GCC14.4/musl', 'network':'isolated veth namespace',
+    'runtime':'AArch64 musl (Rust static binary)', 'network':'isolated veth namespace',
     'passed': tests, 'PON_hardware_verified': False}, indent=2) + '\n')
 print(f'{len(tests)} actual ARM64/musl daemon integration checks passed')

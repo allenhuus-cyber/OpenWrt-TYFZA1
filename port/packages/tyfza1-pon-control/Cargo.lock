@@ -120,11 +120,62 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "13c2bddecc57b384dee18652358fb23172facb8a2c51ccc10d74c157bdea3292"
 
 [[package]]
+name = "tyfza1-config"
+version = "0.8.4"
+dependencies = [
+ "tyfza1-support",
+]
+
+[[package]]
+name = "tyfza1-identity"
+version = "0.8.4"
+dependencies = [
+ "libc",
+ "tyfza1-config",
+ "tyfza1-support",
+]
+
+[[package]]
+name = "tyfza1-oam"
+version = "0.8.4"
+dependencies = [
+ "libc",
+ "tyfza1-support",
+]
+
+[[package]]
+name = "tyfza1-oamd"
+version = "0.8.4"
+dependencies = [
+ "libc",
+ "tyfza1-config",
+ "tyfza1-oam",
+ "tyfza1-support",
+]
+
+[[package]]
 name = "tyfza1-omci"
 version = "0.8.2-beta"
 dependencies = [
  "aes",
  "cmac",
+]
+
+[[package]]
+name = "tyfza1-omcid"
+version = "0.8.4"
+dependencies = [
+ "libc",
+ "tyfza1-config",
+ "tyfza1-omci",
+ "tyfza1-support",
+]
+
+[[package]]
+name = "tyfza1-support"
+version = "0.8.4"
+dependencies = [
+ "libc",
 ]
 
 [[package]]

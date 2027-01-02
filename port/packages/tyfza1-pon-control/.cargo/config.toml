@@ -1,0 +1,5 @@
+# The user-space daemons link statically for aarch64 musl. rust-lld is shipped
+# with the pinned rustc (1.96.1) and pairs with the self-contained musl libc in
+# rust-std, so the firmware build needs no C cross compiler for Rust code.
+[target.aarch64-unknown-linux-musl]
+linker = "rust-lld"
