@@ -27,7 +27,7 @@
 | :--- | :--- |
 | 本仓库固件、多 SSID、文档与构建 | [本仓库 Issues](https://github.com/allenhuus-cyber/OpenWrt-TYFZA1/issues) |
 | 与非多 SSID 相关的上游固件问题 | [LeoooChen/PonWRT-TYFZA1 Issues](https://github.com/LeoooChen/PonWRT-TYFZA1/issues)（欢迎同时反馈给上游） |
-| U-Boot 安装、恢复网页与启动配置 | [LeoooChen/U-Boot-TYFZA1 Issues](https://github.com/LeoooChen/U-Boot-TYFZA1/issues) |
+| U-Boot 安装、恢复网页与启动配置 | [allenhuus-cyber/U-Boot-TYFZA1 Issues](https://github.com/allenhuus-cyber/U-Boot-TYFZA1/issues) |
 | 安全漏洞 | 请勿公开提交，按 [SECURITY.md](SECURITY.md) 私下报告 |
 | 参与开发 | 见 [CONTRIBUTING.md](CONTRIBUTING.md) |
 

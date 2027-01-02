@@ -14,7 +14,7 @@
   - 复现步骤、预期结果与实际结果
   - 相关日志（`dmesg | tail -100`、`logread | tail -100`，注意去掉 SN、MAC、账号密码、Wi-Fi 密码等敏感信息）
 - 与多 SSID 无关的上游固件问题，建议同时反馈到 [上游 Issues](https://github.com/LeoooChen/PonWRT-TYFZA1/issues)；
-  U-Boot 相关问题请前往 [U-Boot-TYFZA1](https://github.com/LeoooChen/U-Boot-TYFZA1/issues)。
+  U-Boot 相关问题请前往 [U-Boot-TYFZA1](https://github.com/allenhuus-cyber/U-Boot-TYFZA1/issues)。
 
 ## 开发与构建
 

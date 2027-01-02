@@ -10,5 +10,5 @@ contact_links:
     url: https://github.com/LeoooChen/PonWRT-TYFZA1/issues
     about: 与多 SSID 无关的上游固件问题，建议同时在上游仓库反馈
   - name: 🧰 U-Boot 相关问题
-    url: https://github.com/LeoooChen/U-Boot-TYFZA1/issues
+    url: https://github.com/allenhuus-cyber/U-Boot-TYFZA1/issues
     about: U-Boot 安装、恢复网页与启动配置问题请前往 U-Boot 仓库

@@ -128,7 +128,7 @@ sha256sum -c SHA256SUMS
 
 ### 2. 首次刷入（U-Boot）
 
-U-Boot 的安装与恢复方法见 [U-Boot-TYFZA1 安装指南](https://github.com/LeoooChen/U-Boot-TYFZA1#安装)。
+U-Boot 的安装与恢复方法见 [U-Boot-TYFZA1 安装指南](https://github.com/allenhuus-cyber/U-Boot-TYFZA1#安装)。
 
 1. 断开电源，按住 Reset 再通电，待 PON 与 LOS 灯同时亮起后松开；电脑用网线接**普通千兆口**，浏览器访问 `http://192.168.0.1`。
 2. **先备份**：在「备份 → 整片 Flash」保存 `nand0-main.bin`（256 MiB）。
@@ -141,7 +141,7 @@ U-Boot 的安装与恢复方法见 [U-Boot-TYFZA1 安装指南](https://github.c
 
 ### 3. 从原厂系统 Telnet 安装（可选）
 
-适合仍运行原厂系统、且不想先更换 U-Boot 的设备。先按 [U-Boot-TYFZA1 安装指南](https://github.com/LeoooChen/U-Boot-TYFZA1#安装) 开启原厂系统的 Telnet，把 `tyfza1-telnet-install.tar.gz` 传到 `/tmp` 并解压，在 Telnet 中进入解压目录执行：
+适合仍运行原厂系统、且不想先更换 U-Boot 的设备。先按 [U-Boot-TYFZA1 安装指南](https://github.com/allenhuus-cyber/U-Boot-TYFZA1#安装) 开启原厂系统的 Telnet，把 `tyfza1-telnet-install.tar.gz` 传到 `/tmp` 并解压，在 Telnet 中进入解压目录执行：
 
 ```sh
 sh install.sh
@@ -326,7 +326,7 @@ python3 scripts/test_release_notes.py
 ## 致谢与许可
 
 - 感谢 [`LeoooChen/PonWRT-TYFZA1`](https://github.com/LeoooChen/PonWRT-TYFZA1) 提供 TYFZA1 原生 OpenWrt 移植与发布基础；
-- 感谢 [`LeoooChen/U-Boot-TYFZA1`](https://github.com/LeoooChen/U-Boot-TYFZA1) 与 [`pbs05/uboot-an758x`](https://github.com/pbs05/uboot-an758x) 提供 U-Boot 安装、恢复网页与前端实现；
+- 感谢 [`allenhuus-cyber/U-Boot-TYFZA1`](https://github.com/allenhuus-cyber/U-Boot-TYFZA1) 与 [`pbs05/uboot-an758x`](https://github.com/pbs05/uboot-an758x) 提供 U-Boot 安装、恢复网页与前端实现；
 - 感谢 [OpenWrt](https://github.com/openwrt/openwrt) 提供开源路由器系统基础；
 - 感谢 [PonWrt](https://github.com/pbs05/ponwrt) 与 [openwrt-pon-userspace](https://github.com/pbs05/openwrt-pon-userspace) 提供 PON 集成架构与开源 OMCI 协议引擎实现。
 
