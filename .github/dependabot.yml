@@ -9,3 +9,8 @@ updates:
     groups:
       actions:
         patterns: ["*"]
+    ignore:
+      # Major action bumps can change cache/artifact semantics used by the
+      # firmware build; review and apply those manually.
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
