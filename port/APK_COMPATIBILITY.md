@@ -139,7 +139,10 @@ apk add /tmp/example.apk
 ```
 
 The firmware uses APK. Install `.apk` packages and use the publisher's signing
-key for third-party repositories.
+key for third-party repositories. The image ships the OpenWrt PushBot Plus
+publisher key (`/etc/apk/keys/pushbot-plus.pem`, SHA-256
+`4ad905fbad37992c7767d32b3b88fea5e3bc775d23ca4e1c058d8f197d9063c8`), so `apk add` of that
+project's signed package works without importing a key.
 
 ## Verification scope
 
