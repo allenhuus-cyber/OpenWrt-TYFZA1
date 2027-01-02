@@ -1,0 +1,15 @@
+[package]
+name = "tyfza1-omcid"
+version = "0.8.4"
+edition = "2021"
+license = "GPL-2.0-only"
+
+[[bin]]
+name = "pon-omcid"
+path = "src/main.rs"
+
+[dependencies]
+tyfza1-omci = { path = "../omci" }
+tyfza1-config = { path = "../config" }
+tyfza1-support = { path = "../support" }
+libc = "0.2"

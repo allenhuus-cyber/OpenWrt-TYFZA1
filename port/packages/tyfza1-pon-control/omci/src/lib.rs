@@ -1,5 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 // Standard OMCI engine from PonWrt; RTL9617C integration is kept at this boundary.
+//
+// Native Rust callers (`pon-omcid`) use the safe `Agent` methods below. The
+// `#[no_mangle] extern "C"` functions at the bottom preserve the original C ABI
+// (`src/pon-omci.h`, staticlib `libtyfza1_omci.a`) so existing C host harnesses
+// keep validating the same engine and struct layout.
 #![allow(dead_code)]
 
 mod config;
@@ -11,24 +16,45 @@ mod security;
 mod wire;
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::ffi::c_void;
 use std::slice;
+
 use config::IdentityConfig;
 use mib::Mib;
 use protocol::{Request, Response};
 
 #[repr(C)]
+#[derive(Clone)]
 pub struct Identity {
-    serial: [u8; 8],
-    equipment: [u8; 20],
-    hardware: [u8; 14],
-    software: [u8; 14],
-    loid: [u8; 24],
-    password: [u8; 12],
-    operator: [u8; 4],
-    psk: [u8; 16],
-    has_psk: u8,
-    omcc_version: u8,
-    disable_enhanced_security: u8,
+    pub serial: [u8; 8],
+    pub equipment: [u8; 20],
+    pub hardware: [u8; 14],
+    pub software: [u8; 14],
+    pub loid: [u8; 24],
+    pub password: [u8; 12],
+    pub operator: [u8; 4],
+    pub psk: [u8; 16],
+    pub has_psk: u8,
+    pub omcc_version: u8,
+    pub disable_enhanced_security: u8,
+}
+
+impl Default for Identity {
+    fn default() -> Self {
+        Identity {
+            serial: [0; 8],
+            equipment: [0; 20],
+            hardware: [0; 14],
+            software: [0; 14],
+            loid: [0; 24],
+            password: [0; 12],
+            operator: [0; 4],
+            psk: [0; 16],
+            has_psk: 0,
+            omcc_version: 0,
+            disable_enhanced_security: 0,
+        }
+    }
 }
 
 pub struct Agent {
@@ -38,207 +64,200 @@ pub struct Agent {
     notifications: VecDeque<Vec<u8>>,
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn tyfza1_omci_new(identity: &Identity) -> *mut Agent {
-    let identity = IdentityConfig {
-        omcc_version: if identity.omcc_version == 0 { 0xb0 } else { identity.omcc_version },
-        disable_enhanced_security: identity.disable_enhanced_security != 0,
-        vendor_id: identity.serial[..4].to_vec(),
-        equipment_id: identity.equipment.to_vec(),
-        hardware_version: identity.hardware.to_vec(),
-        software_version: identity.software.to_vec(),
-        loid: identity.loid.to_vec(),
-        loid_password: identity.password.to_vec(),
-        operator_id: identity.operator.to_vec(),
-        serial_number: identity.serial.to_vec(),
-        psk: (identity.has_psk != 0).then_some(identity.psk),
-    };
-    Box::into_raw(Box::new(Agent {
-        mib: Mib::from_identity(&identity),
-        led_auth: 0,
-        cache: VecDeque::new(),
-        notifications: VecDeque::new(),
-    }))
-}
+impl Agent {
+    pub fn new(identity: &Identity) -> Agent {
+        let identity = IdentityConfig {
+            omcc_version: if identity.omcc_version == 0 { 0xb0 } else { identity.omcc_version },
+            disable_enhanced_security: identity.disable_enhanced_security != 0,
+            vendor_id: identity.serial[..4].to_vec(),
+            equipment_id: identity.equipment.to_vec(),
+            hardware_version: identity.hardware.to_vec(),
+            software_version: identity.software.to_vec(),
+            loid: identity.loid.to_vec(),
+            loid_password: identity.password.to_vec(),
+            operator_id: identity.operator.to_vec(),
+            serial_number: identity.serial.to_vec(),
+            psk: (identity.has_psk != 0).then_some(identity.psk),
+        };
+        Agent {
+            mib: Mib::from_identity(&identity),
+            led_auth: 0,
+            cache: VecDeque::new(),
+            notifications: VecDeque::new(),
+        }
+    }
 
-#[no_mangle]
-pub unsafe extern "C" fn tyfza1_omci_free(agent: *mut Agent) {
-    drop(Box::from_raw(agent));
-}
+    /// Forget the authentication result, replay cache and notifications for a
+    /// new line/registration session.
+    pub fn epoch(&mut self) {
+        self.led_auth = 0;
+        self.cache.clear();
+        self.notifications.clear();
+        self.mib.reset_security_session();
+    }
 
-#[no_mangle]
-pub extern "C" fn tyfza1_omci_epoch(agent: &mut Agent) {
-    agent.led_auth = 0;
-    agent.cache.clear();
-    agent.notifications.clear();
-    agent.mib.reset_security_session();
-}
+    pub fn led_auth(&self) -> u8 {
+        self.led_auth
+    }
 
-#[no_mangle]
-pub extern "C" fn tyfza1_omci_led_auth(agent: &Agent) -> u8 {
-    agent.led_auth
-}
+    pub fn broadcast(&self, data: &[u8], row: &mut [u8]) -> i32 {
+        // The daemon programs the key before dispatch; a cached reply must also skip that write.
+        if self.cache.iter().any(|(key, _)| key == data) { return 0; }
+        let Ok(request) = Request::parse(data) else { return 0; };
+        if self.mib.enhanced_security_enabled() && request.action == protocol::ACTION_SET
+            && request.class_id == schema::CLASS_ENHANCED_SECURITY_CONTROL
+            && request.entity_id == 0 && request.attribute_mask == 0x0020 && request.content.len() >= 18 {
+            return copy_out(&request.content[..18], row).min(1);
+        }
+        0
+    }
 
-fn update_led_auth(agent: &mut Agent, request: &Request<'_>) {
-    if request.action == protocol::ACTION_SET && request.class_id == schema::CLASS_CTC_LOID_AUTH
-        && request.entity_id == 0 && request.attribute_mask & 0x1000 != 0 {
-        agent.led_auth = agent.mib.loid_auth_status();
+    pub fn dispatch(&mut self, data: &[u8], output: &mut [u8], backend_result: i32) -> i32 {
+        let request = match Request::parse(data) {
+            Ok(request) => request,
+            Err(_) => return -74,
+        };
+        if backend_result < 0 {
+            let response = Response::new(&request, 1);
+            return copy_out(response.as_bytes(), output);
+        }
+        let response = if let Some((_, response)) = self.cache.iter().find(|(key, _)| key == data) {
+            response.clone()
+        } else {
+            let response = if matches!(request.action, protocol::ACTION_CREATE | protocol::ACTION_DELETE |
+                protocol::ACTION_SET | protocol::ACTION_SET_TABLE | protocol::ACTION_MIB_RESET) {
+                let mut candidate = self.mib.clone();
+                let response = candidate.dispatch(&request);
+                if response.as_bytes().len() > output.len() { return -28; }
+                if response.result() == Some(protocol::RESULT_SUCCESS) {
+                    if candidate.update_queue_bindings(&request).is_err() || paths_bytes(&candidate).is_err() {
+                        let response = Response::new(&request, 1);
+                        return copy_out(response.as_bytes(), output);
+                    }
+                    self.mib = candidate;
+                    self.update_led_auth(&request);
+                }
+                response
+            } else if output.len() >= match request.encoding {
+                protocol::Encoding::Baseline => protocol::BASELINE_LEN,
+                protocol::Encoding::Extended => protocol::EXTENDED_MAX_PDU_LEN,
+            } {
+                self.mib.dispatch(&request)
+            } else {
+                let mut candidate = self.mib.clone();
+                let response = candidate.dispatch(&request);
+                if response.as_bytes().len() > output.len() { return -28; }
+                self.mib = candidate;
+                response
+            };
+            if request.action == protocol::ACTION_MIB_RESET {
+                self.cache.clear();
+                self.notifications.clear();
+            }
+            if self.cache.len() == 32 { self.cache.pop_front(); }
+            self.cache.push_back((data.to_vec(), response.clone()));
+            response
+        };
+        copy_out(response.as_bytes(), output)
+    }
+
+    /// Dispatch a request and, for successful mutations, run `apply` with the
+    /// new business-path snapshot before the MIB/reply is committed.
+    pub fn dispatch_apply<F: FnMut(&[u8]) -> i32>(
+        &mut self,
+        frame: &[u8],
+        output: &mut [u8],
+        backend_result: &mut i32,
+        mut apply: F,
+    ) -> i32 {
+        let request = match Request::parse(frame) {
+            Ok(request) => request,
+            Err(_) => return -74,
+        };
+        if *backend_result < 0 || self.cache.iter().any(|(key, _)| key == frame)
+            || !matches!(request.action, protocol::ACTION_CREATE | protocol::ACTION_DELETE |
+                protocol::ACTION_SET | protocol::ACTION_SET_TABLE | protocol::ACTION_MIB_RESET) {
+            return self.dispatch(frame, output, *backend_result);
+        }
+        let mut candidate = self.mib.clone();
+        let response = candidate.dispatch(&request);
+        if response.as_bytes().len() > output.len() { return -28; }
+        if response.result() == Some(protocol::RESULT_SUCCESS) {
+            *backend_result = match candidate.update_queue_bindings(&request).and_then(|_| paths_bytes(&candidate)) {
+                Ok(paths) => apply(&paths),
+                Err(error) => error,
+            };
+            if *backend_result < 0 {
+                let response = Response::new(&request, 1);
+                return copy_out(response.as_bytes(), output);
+            }
+            // Commit the MIB, reply cache and notifications only after hardware accepts it.
+            self.mib = candidate;
+            self.update_led_auth(&request);
+        }
+        // Dispatch against the committed MIB would execute the mutation twice.
+        if request.action == protocol::ACTION_MIB_RESET {
+            self.cache.clear();
+            self.notifications.clear();
+        }
+        if self.cache.len() == 32 { self.cache.pop_front(); }
+        self.cache.push_back((frame.to_vec(), response.clone()));
+        copy_out(response.as_bytes(), output)
+    }
+
+    /// Next pending Class 332 master session key (MSK), if any.
+    pub fn session_key(&mut self) -> Option<[u8; 16]> {
+        let key = self.mib.take_pending_master_session_key()?;
+        let mut session_key = [0u8; 16];
+        let length = key.len().min(16);
+        session_key[..length].copy_from_slice(&key[..length]);
+        Some(session_key)
+    }
+
+    pub fn key_complete(&mut self, installed: bool) {
+        self.mib.complete_master_session_key_install(installed);
+    }
+
+    pub fn notification(&mut self, output: &mut [u8]) -> i32 {
+        if output.len() < protocol::BASELINE_LEN { return -28; }
+        for change in self.mib.take_attribute_value_changes() {
+            if let Ok(response) = Response::attribute_value_change(0, change.class_id,
+                change.entity_id, change.attribute_mask, &change.value) {
+                self.notifications.push_back(response.as_bytes().to_vec());
+            }
+        }
+        match self.notifications.pop_front() {
+            Some(bytes) => copy_out(&bytes, output),
+            None => 0,
+        }
+    }
+
+    pub fn paths(&self, output: &mut [u8]) -> i32 {
+        let bytes = match paths_bytes(&self.mib) {
+            Ok(bytes) => bytes,
+            Err(error) => return error,
+        };
+        copy_out(&bytes, output)
+    }
+
+    fn update_led_auth(&mut self, request: &Request<'_>) {
+        if request.action == protocol::ACTION_SET && request.class_id == schema::CLASS_CTC_LOID_AUTH
+            && request.entity_id == 0 && request.attribute_mask & 0x1000 != 0 {
+            self.led_auth = self.mib.loid_auth_status();
+        }
     }
 }
 
-unsafe fn write_output(bytes: &[u8], output: *mut u8, capacity: usize) -> i32 {
-    if bytes.len() > capacity { return -28; }
-    std::ptr::copy_nonoverlapping(bytes.as_ptr(), output, bytes.len());
+fn copy_out(bytes: &[u8], output: &mut [u8]) -> i32 {
+    if bytes.len() > output.len() { return -28; }
+    output[..bytes.len()].copy_from_slice(bytes);
     bytes.len() as i32
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn tyfza1_omci_broadcast(
-    agent: &Agent, data: *const u8, length: usize, row: *mut u8, capacity: usize,
-) -> i32 {
-    let data = slice::from_raw_parts(data, length);
-    // The daemon programs the key before dispatch; a cached reply must also skip that write.
-    if agent.cache.iter().any(|(key, _)| key == data) { return 0; }
-    let Ok(request) = Request::parse(data) else { return 0; };
-    if agent.mib.enhanced_security_enabled() && request.action == protocol::ACTION_SET
-        && request.class_id == schema::CLASS_ENHANCED_SECURITY_CONTROL
-        && request.entity_id == 0 && request.attribute_mask == 0x0020 && request.content.len() >= 18 {
-        return write_output(&request.content[..18], row, capacity).min(1);
-    }
-    0
-}
-
-#[no_mangle]
-pub unsafe extern "C" fn tyfza1_omci_dispatch(
-    agent: &mut Agent, data: *const u8, length: usize, output: *mut u8, capacity: usize, backend_result: i32,
-) -> i32 {
-    let data = slice::from_raw_parts(data, length);
-    let request = match Request::parse(data) {
-        Ok(request) => request,
-        Err(_) => return -74,
-    };
-    if backend_result < 0 {
-        let response = Response::new(&request, 1);
-        return write_output(response.as_bytes(), output, capacity);
-    }
-    let response = if let Some((_, response)) = agent.cache.iter().find(|(key, _)| key == data) {
-        response.clone()
-    } else {
-        let response = if matches!(request.action, protocol::ACTION_CREATE | protocol::ACTION_DELETE |
-            protocol::ACTION_SET | protocol::ACTION_SET_TABLE | protocol::ACTION_MIB_RESET) {
-            let mut candidate = agent.mib.clone();
-            let response = candidate.dispatch(&request);
-            if response.as_bytes().len() > capacity { return -28; }
-            if response.result() == Some(protocol::RESULT_SUCCESS) {
-                if candidate.update_queue_bindings(&request).is_err() || paths_bytes(&candidate).is_err() {
-                    let response = Response::new(&request, 1);
-                    return write_output(response.as_bytes(), output, capacity);
-                }
-                agent.mib = candidate;
-                update_led_auth(agent, &request);
-            }
-            response
-        } else if capacity >= match request.encoding {
-            protocol::Encoding::Baseline => protocol::BASELINE_LEN,
-            protocol::Encoding::Extended => protocol::EXTENDED_MAX_PDU_LEN,
-        } {
-            agent.mib.dispatch(&request)
-        } else {
-            let mut candidate = agent.mib.clone();
-            let response = candidate.dispatch(&request);
-            if response.as_bytes().len() > capacity { return -28; }
-            agent.mib = candidate;
-            response
-        };
-        if request.action == protocol::ACTION_MIB_RESET {
-            agent.cache.clear();
-            agent.notifications.clear();
-        }
-        if agent.cache.len() == 32 { agent.cache.pop_front(); }
-        agent.cache.push_back((data.to_vec(), response.clone()));
-        response
-    };
-    write_output(response.as_bytes(), output, capacity)
-}
-
-#[no_mangle]
-pub unsafe extern "C" fn tyfza1_omci_dispatch_apply(
-    agent: &mut Agent, data: *const u8, length: usize, output: *mut u8, capacity: usize, backend_result: &mut i32,
-    apply: unsafe extern "C" fn(*mut std::ffi::c_void, *const u8, usize) -> i32,
-    context: *mut std::ffi::c_void,
-) -> i32 {
-    let frame = slice::from_raw_parts(data, length);
-    let request = match Request::parse(frame) {
-        Ok(request) => request,
-        Err(_) => return -74,
-    };
-    if *backend_result < 0 || agent.cache.iter().any(|(key, _)| key == frame)
-        || !matches!(request.action, protocol::ACTION_CREATE | protocol::ACTION_DELETE |
-            protocol::ACTION_SET | protocol::ACTION_SET_TABLE | protocol::ACTION_MIB_RESET) {
-        return tyfza1_omci_dispatch(agent, data, length, output, capacity, *backend_result);
-    }
-    let mut candidate = agent.mib.clone();
-    let response = candidate.dispatch(&request);
-    if response.as_bytes().len() > capacity { return -28; }
-    if response.result() == Some(protocol::RESULT_SUCCESS) {
-        *backend_result = match candidate.update_queue_bindings(&request).and_then(|_| paths_bytes(&candidate)) {
-            Ok(paths) => apply(context, paths.as_ptr(), paths.len()),
-            Err(error) => error,
-        };
-        if *backend_result < 0 {
-            let response = Response::new(&request, 1);
-            return write_output(response.as_bytes(), output, capacity);
-        }
-        // Commit the MIB, reply cache and notifications only after hardware accepts it.
-        agent.mib = candidate;
-        update_led_auth(agent, &request);
-    }
-    // Dispatch against the committed MIB would execute the mutation twice.
-    if request.action == protocol::ACTION_MIB_RESET {
-        agent.cache.clear();
-        agent.notifications.clear();
-    }
-    if agent.cache.len() == 32 { agent.cache.pop_front(); }
-    agent.cache.push_back((frame.to_vec(), response.clone()));
-    write_output(response.as_bytes(), output, capacity)
-}
-
-#[no_mangle]
-pub unsafe extern "C" fn tyfza1_omci_session_key(agent: &mut Agent, output: *mut u8, capacity: usize) -> i32 {
-    if capacity < 16 { return -28; }
-    match agent.mib.take_pending_master_session_key() {
-        Some(key) => write_output(&key, output, capacity).min(1),
-        None => 0,
-    }
-}
-
-#[no_mangle]
-pub extern "C" fn tyfza1_omci_key_complete(agent: &mut Agent, installed: bool) {
-    agent.mib.complete_master_session_key_install(installed);
-}
-
-#[no_mangle]
-pub unsafe extern "C" fn tyfza1_omci_notification(agent: &mut Agent, output: *mut u8, capacity: usize) -> i32 {
-    if capacity < protocol::BASELINE_LEN { return -28; }
-    for change in agent.mib.take_attribute_value_changes() {
-        if let Ok(response) = Response::attribute_value_change(0, change.class_id,
-            change.entity_id, change.attribute_mask, &change.value) {
-            agent.notifications.push_back(response.as_bytes().to_vec());
-        }
-    }
-    match agent.notifications.pop_front() {
-        Some(bytes) => write_output(&bytes, output, capacity),
-        None => 0,
-    }
-}
-
-#[no_mangle]
-pub unsafe extern "C" fn tyfza1_omci_paths(agent: &Agent, output: *mut u8, capacity: usize) -> i32 {
-    let bytes = match paths_bytes(&agent.mib) {
-        Ok(bytes) => bytes,
-        Err(error) => return error,
-    };
-    write_output(&bytes, output, capacity)
+unsafe fn write_raw(bytes: &[u8], output: *mut u8, capacity: usize) -> i32 {
+    if bytes.len() > capacity { return -28; }
+    std::ptr::copy_nonoverlapping(bytes.as_ptr(), output, bytes.len());
+    bytes.len() as i32
 }
 
 fn paths_bytes(mib: &Mib) -> Result<Vec<u8>, i32> {
@@ -381,4 +400,114 @@ fn paths_bytes(mib: &Mib) -> Result<Vec<u8>, i32> {
     let length = bytes.len() as u32;
     bytes[8..12].copy_from_slice(&length.to_le_bytes());
     Ok(bytes)
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn tyfza1_omci_new(identity: &Identity) -> *mut Agent {
+    Box::into_raw(Box::new(Agent::new(identity)))
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn tyfza1_omci_free(agent: *mut Agent) {
+    drop(Box::from_raw(agent));
+}
+
+#[no_mangle]
+pub extern "C" fn tyfza1_omci_epoch(agent: &mut Agent) {
+    agent.epoch();
+}
+
+#[no_mangle]
+pub extern "C" fn tyfza1_omci_led_auth(agent: &Agent) -> u8 {
+    agent.led_auth()
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn tyfza1_omci_broadcast(
+    agent: &Agent, data: *const u8, length: usize, row: *mut u8, capacity: usize,
+) -> i32 {
+    let data = slice::from_raw_parts(data, length);
+    let row = slice::from_raw_parts_mut(row, capacity);
+    agent.broadcast(data, row)
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn tyfza1_omci_dispatch(
+    agent: &mut Agent, data: *const u8, length: usize, output: *mut u8, capacity: usize, backend_result: i32,
+) -> i32 {
+    let data = slice::from_raw_parts(data, length);
+    let output = slice::from_raw_parts_mut(output, capacity);
+    agent.dispatch(data, output, backend_result)
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn tyfza1_omci_dispatch_apply(
+    agent: &mut Agent, data: *const u8, length: usize, output: *mut u8, capacity: usize, backend_result: &mut i32,
+    apply: unsafe extern "C" fn(*mut c_void, *const u8, usize) -> i32,
+    context: *mut c_void,
+) -> i32 {
+    let frame = slice::from_raw_parts(data, length);
+    let output = slice::from_raw_parts_mut(output, capacity);
+    agent.dispatch_apply(frame, output, backend_result, |paths| apply(context, paths.as_ptr(), paths.len()))
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn tyfza1_omci_session_key(agent: &mut Agent, output: *mut u8, capacity: usize) -> i32 {
+    if capacity < 16 { return -28; }
+    match agent.mib.take_pending_master_session_key() {
+        Some(key) => write_raw(&key, output, capacity).min(1),
+        None => 0,
+    }
+}
+
+#[no_mangle]
+pub extern "C" fn tyfza1_omci_key_complete(agent: &mut Agent, installed: bool) {
+    agent.key_complete(installed);
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn tyfza1_omci_notification(agent: &mut Agent, output: *mut u8, capacity: usize) -> i32 {
+    if capacity < protocol::BASELINE_LEN { return -28; }
+    for change in agent.mib.take_attribute_value_changes() {
+        if let Ok(response) = Response::attribute_value_change(0, change.class_id,
+            change.entity_id, change.attribute_mask, &change.value) {
+            agent.notifications.push_back(response.as_bytes().to_vec());
+        }
+    }
+    match agent.notifications.pop_front() {
+        Some(bytes) => write_raw(&bytes, output, capacity),
+        None => 0,
+    }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn tyfza1_omci_paths(agent: &Agent, output: *mut u8, capacity: usize) -> i32 {
+    let bytes = match paths_bytes(&agent.mib) {
+        Ok(bytes) => bytes,
+        Err(error) => return error,
+    };
+    write_raw(&bytes, output, capacity)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The C tests embed `struct omci_identity` from `src/pon-omci.h`; keep the
+    /// Rust layout byte-identical (all fields are byte arrays/integers, align 1).
+    #[test]
+    fn c_identity_layout_matches_header() {
+        assert_eq!(std::mem::size_of::<Identity>(), 115);
+        assert_eq!(std::mem::offset_of!(Identity, serial), 0);
+        assert_eq!(std::mem::offset_of!(Identity, equipment), 8);
+        assert_eq!(std::mem::offset_of!(Identity, hardware), 28);
+        assert_eq!(std::mem::offset_of!(Identity, software), 42);
+        assert_eq!(std::mem::offset_of!(Identity, loid), 56);
+        assert_eq!(std::mem::offset_of!(Identity, password), 80);
+        assert_eq!(std::mem::offset_of!(Identity, operator), 92);
+        assert_eq!(std::mem::offset_of!(Identity, psk), 96);
+        assert_eq!(std::mem::offset_of!(Identity, has_psk), 112);
+        assert_eq!(std::mem::offset_of!(Identity, omcc_version), 113);
+        assert_eq!(std::mem::offset_of!(Identity, disable_enhanced_security), 114);
+    }
 }

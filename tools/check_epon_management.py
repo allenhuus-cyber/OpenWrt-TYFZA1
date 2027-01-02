@@ -7,7 +7,6 @@ import tempfile
 
 root = Path(__file__).resolve().parents[1]
 kernel = root / "port/overlay/target/linux/rtl9617c/files-6.18/drivers/net/ethernet/realtek"
-source = root / "port/packages/tyfza1-pon-control/src"
 
 
 def function(text, name):
@@ -136,43 +135,6 @@ int main(void) {
 }
 '''
 
-backend_test = r'''
-#include <assert.h>
-#include <errno.h>
-#include <stdio.h>
-#include <string.h>
-#include "pon-backend.c"
-int main(int argc,char **argv) {
- (void)argc;
- struct pon_backend b={.llid=1,.epoch=0x102030405060708ULL};
- struct pon_oam_identity id={.mac={2,1,2,3,4,5}};
- struct pon_oam_request r={.branch=0xc7,.leaf=0xa1};
- unsigned char power[12]={0,2,2,1,2,3,4,5,0,0,0,0},v[16],out[16];
- snprintf(b.device,sizeof(b.device),"%s",argv[1]);pon_backend_bind(&id,&b);
- assert(id.set_parameter(&b,&r,power,12)==0x87);
- char path[600];FILE *f;
- r.leaf=8;unsigned char hold[]={0,0,0,2,0,0,0,200};
- assert(id.set_parameter(&b,&r,hold,8)==0x80);
- snprintf(path,sizeof(path),"%s/epon_holdover",b.device);
- f=fopen(path,"rb");assert(fread(v,1,12,f)==12);fclose(f);
- assert(v[0]==1 && v[9]==1 && v[10]==0 && v[11]==200);
- f=fopen(path,"wb");assert(fwrite("\0\0\0\0\0\1\0\310",1,8,f)==8);fclose(f);
- assert(id.get_parameter(&b,&r,out,sizeof(out))==8 && !memcmp(out,hold,8));
- hold[5]=1;assert(id.set_parameter(&b,&r,hold,8)==0x86);
- r.leaf=6;unsigned char sla[18]={1,1,0,0,0,0,0,1,0,0,0,0,0,0,100,3,232,5};
- assert(id.set_parameter(&b,&r,sla,sizeof(sla))==0x80);
- snprintf(path,sizeof(path),"%s/epon_sla",b.device);
- unsigned char record[89]={18};memcpy(record+1,sla,sizeof(sla));
- f=fopen(path,"rb");assert(fread(v,1,9,f)==9);fclose(f);
- assert(v[0]==1 && !memcmp(v+1,"\1\2\3\4\5\6\7\10",8));
- f=fopen(path,"wb");assert(!fseek(f,89,SEEK_SET));assert(fwrite(record,1,89,f)==89);fclose(f);
- unsigned char sla_out[88];assert(id.get_parameter(&b,&r,sla_out,sizeof(sla_out))==18);
- assert(!memcmp(sla_out,sla,sizeof(sla)));
- r.branch=0xc9;r.leaf=1;assert(id.set_parameter(&b,&r,NULL,0)==0x87);
- puts("Native Holdover/SLA wire retained; OAM transmitter control and reboot refused");
-}
-'''
-
 with tempfile.TemporaryDirectory(prefix="epon-management-", dir=root / "artifacts") as tmp:
     tmp = Path(tmp)
     epon = (kernel / "rtl9617c-pon-epon.c").read_text()
@@ -180,13 +142,18 @@ with tempfile.TemporaryDirectory(prefix="epon-management-", dir=root / "artifact
     production = "".join(function(epon, name) for name in
                          ("rtl_epon_tx_apply", "rtl_epon_tx_work", "rtl_pon_epon_tx_control"))
     production += function(mpcp, "rtl_mpcp_holdover")
-    for name, text, extra in (
-        ("kernel", model + production + kernel_test, []),
-        ("backend", backend_test, []),
-    ):
-        cfile = tmp / (name + ".c")
-        binary = tmp / name
-        cfile.write_text(text)
-        subprocess.run(["cc", "-Wall", "-Wextra", "-Werror", "-I" + str(source),
-                        str(cfile), *extra, "-o", str(binary)], check=True)
-        subprocess.run([str(binary), str(tmp)], check=True)
+    cfile = tmp / "kernel.c"
+    binary = tmp / "kernel"
+    cfile.write_text(model + production + kernel_test)
+    subprocess.run(["cc", "-Wall", "-Wextra", "-Werror", str(cfile), "-o", str(binary)], check=True)
+    subprocess.run([str(binary), str(tmp)], check=True)
+
+# The former bundled pon-backend.c harness is now part of the Rust `tyfza1-oam`
+# crate tests (holdover/SLA wire formats and the refused remote controls).
+import os, shutil
+package = root / "port/packages/tyfza1-pon-control"
+cargo = os.environ.get("TYFZA1_CARGO") or shutil.which("cargo") or "cargo"
+env = dict(os.environ, TYFZA1_FIRMWARE_VERSION=(root / "VERSION").read_text().strip())
+subprocess.run([cargo, "test", "--locked", "--manifest-path", str(package / "Cargo.toml"),
+                "-p", "tyfza1-oam", "--lib"], check=True, env=env)
+print("Rust tyfza1-oam backend tests passed")

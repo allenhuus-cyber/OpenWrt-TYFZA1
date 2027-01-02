@@ -1,0 +1,8 @@
+[package]
+name = "tyfza1-config"
+version = "0.8.4"
+edition = "2021"
+license = "GPL-2.0-or-later"
+
+[dependencies]
+tyfza1-support = { path = "../support" }

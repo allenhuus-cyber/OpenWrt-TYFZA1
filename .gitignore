@@ -10,3 +10,6 @@ __pycache__/
 *.swp
 .DS_Store
 Thumbs.db
+
+# Cargo build outputs
+target/
