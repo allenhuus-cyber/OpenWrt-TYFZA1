@@ -38,8 +38,8 @@ common = common.replace('int tx,unsigned', 'struct rtl_ax_tx *tx,unsigned')
 common = common.replace('struct rtl_ax_ap {', 'struct rtl_ax_tx;\nstruct rtl_ax_ap {')
 common = common.replace(' struct {bool short_wd;}tx_ba[128];\n', '')
 common = common.replace('struct rtl_ax_security_role security_roles[128];',
-    'struct rtl_ax_security_role security_roles[128]; unsigned chip; void *ap_vif,*sta_vif;'
-    'struct {unsigned stopping,flushing,aggregation[16],short_wd_window;u8 address[6];bool short_wd;}tx_ba[128];')
+    'struct rtl_ax_security_role security_roles[128]; unsigned chip;'
+    'struct {unsigned stopping,flushing,aggregation[16],short_wd_window;u8 address[6],bssid_idx;bool short_wd;}tx_ba[128];')
 preamble = r'''
 #define RTL_AX_TX_ENTRIES 256
 #define RTL_AX_8852C 0x52

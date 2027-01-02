@@ -48,6 +48,7 @@ typedef uint8_t u8;typedef uint32_t u32;typedef uint64_t u64;
 #define BSS_CHANGED_BEACON 64
 #define BSS_CHANGED_BEACON_ENABLED 128
 #define NL80211_IFTYPE_AP 3
+#define RTL_AX_MAX_BSS 8
 #define NL80211_IFTYPE_MESH_POINT 7
 #define BSS_CHANGED_IDLE 256
 #define GFP_KERNEL 0
@@ -70,9 +71,12 @@ struct ieee80211_vif {int type;u8 addr[6];struct {unsigned aid;bool assoc,idle;}
 struct rtl_ax_ap;
 struct ieee80211_hw {struct rtl_ax_ap *radio;void *wiphy;};
 struct rtl_ax_io {void(*write8)(void *,unsigned,u8);};
+struct rtl_ax_ext_bss {struct ieee80211_vif *vif;u8 mbid,macid,role_stage;int role_result;
+ u8 role_cam[60];bool started,beacon_enabled;unsigned int interval,dtim;u32 beacon_bytes,beacon_header[4];};
 struct rtl_ax_ap {struct ieee80211_hw *hw;struct rtl_ax_io io;int command_mutex,cleanup_work,tx;
  bool sta_role,sta_associated,scanning,station_ids[128],peer_authorized[128];
  bool ap_started,beacon_enabled;unsigned edca_valid;int ap_result,command_lock;
+ struct rtl_ax_ext_bss ext_bss[RTL_AX_MAX_BSS];
  struct {bool in_cac,detected;int error;}dfs;
  struct {bool pending,client;u8 self[6],peer[6];} retired_stations[128];
  u8 sta_bssid[6],role_cam[60];unsigned role_stage,role_type;int mesh_sync_work;u32 sta_join;int role_result,offload_result;};
@@ -102,6 +106,14 @@ static int rtl_ax_command_flags(struct rtl_ax_ap *r,unsigned q,unsigned cat,unsi
  (void)r;assert(q==0&&cat==1&&cls==9&&fn==8&&bytes==32&&receive&&!done);assert(rtl_ax_ap_read32(data+16)==2);return boundary();}
 static int rtl_ax_station_tables(struct rtl_ax_ap *r,unsigned id){(void)r;assert(id==1);return boundary();}
 static struct rtl_ax_ap *rtl_ax_monitor_radio(struct ieee80211_hw *hw){return hw->radio;}
+static struct rtl_ax_ext_bss *rtl_ax_extra_by_vif(struct rtl_ax_ap *r,const struct ieee80211_vif *vif)
+{
+ unsigned i;
+ if(!vif)return NULL;
+ for(i=1;i<RTL_AX_MAX_BSS;i++)if(r->ext_bss[i].vif==vif)return &r->ext_bss[i];
+ return NULL;
+}
+static int rtl_ax_mbid_apply(struct rtl_ax_ap *r,unsigned mbid,bool enable){(void)r;(void)mbid;(void)enable;return 0;}
 static void wiphy_delayed_work_queue(void *w,int *work,unsigned delay){(void)w;(void)work;assert(delay==HZ);queued++;}
 static void rtl_ax_tx_peer_authorized(int tx,unsigned id,bool enabled){(void)tx;assert(id==1);admission=enabled;}
 static int rtl_ax_tx_ni_retire_peer(int tx,unsigned id){(void)tx;assert(id==1&&!admission);return 0;}

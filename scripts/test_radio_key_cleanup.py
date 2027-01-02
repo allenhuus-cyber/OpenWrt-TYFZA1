@@ -50,15 +50,19 @@ struct ieee80211_sta {struct rtl_ax_station drv_priv[1];};
 #define NL80211_IFTYPE_STATION 2
 #define NL80211_IFTYPE_MESH_POINT 7
 #define RTL_AX_CLIENT_MACID 1
+#define RTL_AX_MAX_BSS 8
 struct ieee80211_vif {int type;};
+struct rtl_ax_ext_bss {struct ieee80211_vif *vif;u8 mbid,macid,role_stage;int role_result;
+ u8 role_cam[60];bool started,beacon_enabled;unsigned int interval,dtim;u32 beacon_bytes,beacon_header[4];};
 struct rtl_ax_ap {unsigned traffic_peer;struct rtl_ax_security_role security_roles[128];
  struct ieee80211_key_conf *security_keys[128];
  bool sta_role,sta_associated;int io;
+ struct ieee80211_vif *ap_vif,*sta_vif;struct rtl_ax_ext_bss ext_bss[RTL_AX_MAX_BSS];
  bool security_ids[128],security_deleting[128],security_aborting[128];u8 security_unlink[128];
  int tx,rx,cleanup_work;unsigned keys_installed,keys_removed,keys_aborted;int key_result;
  struct {bool short_wd;}tx_ba[128];
  struct {bool valid;unsigned macid;} rx_ba[8];
- struct {u8 self[6],peer[6];unsigned aid;bool pending,client,mesh;} retired_stations[128];
+ struct {u8 self[6],peer[6];unsigned aid;bool pending,client,mesh;u8 bssid_idx;} retired_stations[128];
  bool ra_registered[128],ra_pending[128],station_ids[128],preload_peers[128];unsigned station_removed;
 };
 struct ieee80211_hw {struct rtl_ax_ap *radio;void *wiphy;};
@@ -71,6 +75,40 @@ static u64 hardware_pn[128];
 static struct rtl_ax_security_role hardware_roles[128];
 static int fail(enum fault point){if(fault!=point||!failures)return 0;failures--;return -ETIMEDOUT;}
 static struct rtl_ax_ap *rtl_ax_monitor_radio(struct ieee80211_hw *hw){return hw->radio;}
+static struct rtl_ax_ext_bss *rtl_ax_extra_by_vif(struct rtl_ax_ap *r,const struct ieee80211_vif *vif)
+{
+ unsigned i;
+ if(!vif)return NULL;
+ for(i=1;i<RTL_AX_MAX_BSS;i++)if(r->ext_bss[i].vif==vif)return &r->ext_bss[i];
+ return NULL;
+}
+static bool rtl_ax_has_extra_bss(struct rtl_ax_ap *r)
+{
+ unsigned i;
+ for(i=1;i<RTL_AX_MAX_BSS;i++)if(r->ext_bss[i].vif||r->ext_bss[i].role_stage||r->ext_bss[i].mbid)return true;
+ return false;
+}
+static struct ieee80211_vif *rtl_ax_bss_vif(struct rtl_ax_ap *r,unsigned bssid_idx)
+{
+ if(r->sta_vif)return r->sta_vif;
+ if(bssid_idx&&bssid_idx<RTL_AX_MAX_BSS&&r->ext_bss[bssid_idx].vif)return r->ext_bss[bssid_idx].vif;
+ return r->ap_vif;
+}
+static int rtl_ax_mbid_apply(struct rtl_ax_ap *r,unsigned mbid,bool enable){(void)r;(void)mbid;(void)enable;return 0;}
+static void rtl_ax_peer_cam_bss(u8 *out,unsigned macid,const u8 *self,const u8 *peer,unsigned aid,bool valid,unsigned bssid_idx){
+ unsigned i,self_hash=0,peer_hash=0;for(i=0;i<6;i++){self_hash^=self[i];peer_hash^=peer[i];}
+ memset(out,0,60);rtl_ax_store32(out+4,macid|32U<<16);
+ rtl_ax_store32(out+8,(valid?7:6)|self_hash<<16|peer_hash<<24);rtl_ax_store32(out+12,bssid_idx&0x3f);
+ memcpy(out+16,self,6);memcpy(out+22,peer,6);rtl_ax_store32(out+32,macid);rtl_ax_store32(out+36,aid&0xfff);
+ rtl_ax_store32(out+48,(bssid_idx&0xff)|8U<<16);out[52]=0xfd;memcpy(out+54,self,6);}
+static void rtl_ax_peer_cam(u8 *out,unsigned macid,const u8 *self,const u8 *peer,unsigned aid,bool valid){
+ rtl_ax_peer_cam_bss(out,macid,self,peer,aid,valid,0);}
+static void rtl_ax_role_cam_bss(u8 *out,unsigned macid,const u8 *address,unsigned addr_idx,unsigned bssid_idx){
+ unsigned hash=0,i;for(i=0;i<6;i++)hash^=address[i];
+ memset(out,0,60);rtl_ax_store32(out+4,(addr_idx&0xff)|32U<<16);rtl_ax_store32(out+8,7|hash<<16|hash<<24);
+ rtl_ax_store32(out+12,bssid_idx&0x3f);memcpy(out+16,address,6);memcpy(out+22,address,6);
+ rtl_ax_store32(out+32,macid);rtl_ax_store32(out+48,(bssid_idx&0xff)|8U<<16);out[52]=0xfd;memcpy(out+54,address,6);}
+static void rtl_ax_role_cam(u8 *out,unsigned macid,const u8 *address){rtl_ax_role_cam_bss(out,macid,address,0,0);}
 static unsigned find_first_zero_bit(bool *p,unsigned n){unsigned i;for(i=0;i<n&&p[i];i++);return i;}
 static bool rtl_ax_tx_key_pending(int tx,unsigned index){(void)tx;assert(index<128);return fail(FLUSH)!=0;}
 static int rtl_ax_tx_flush_key(int tx,unsigned index){(void)tx;assert(index<128);return fail(FLUSH);}
@@ -114,8 +152,6 @@ static int rtl_ax_drop_station(struct rtl_ax_ap *r,unsigned id,unsigned tid){(vo
 static int rtl_ax_rx_ba_remove(struct rtl_ax_ap *r,unsigned i){r->rx_ba[i].valid=false;return 0;}
 static void rtl_ax_station_short_wd(u8 *out,bool enable,unsigned density)
 {(void)out;(void)enable;(void)density;assert(0);}
-static void rtl_ax_peer_cam(u8 *out,unsigned id,const u8 *self,const u8 *peer,unsigned aid,bool valid){
- (void)out;(void)id;(void)self;(void)peer;(void)aid;(void)valid;}
 static void rtl_ax_tx_peer_preload(int tx,unsigned id,bool enable){(void)tx;(void)id;(void)enable;}
 static void rtl_ax_tx_peer_qos(int tx,unsigned id,bool qos,unsigned timeout){(void)tx;(void)id;(void)qos;(void)timeout;}
 static void rtl_ax_client_cam(u8 *out,unsigned id,const u8 *self,const u8 *peer,unsigned aid,bool assoc,bool valid){

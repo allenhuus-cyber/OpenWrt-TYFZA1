@@ -35,6 +35,9 @@ typedef int64_t s64; typedef uint8_t u8; typedef uint16_t u16; typedef uint32_t 
 #define NL80211_IFTYPE_MONITOR 6
 #define NL80211_IFTYPE_STATION 2
 #define RTL_AX_CLIENT_MACID 1
+#define RTL_AX_MAX_BSS 8
+#define RTL_AX_BSS_MACID_BASE 120
+#define HZ 100
 #define __ffs(x) __builtin_ctz(x)
 #define READ_ONCE(x) (x)
 #define ether_addr_equal(a,b) (!memcmp(a,b,6))
@@ -53,7 +56,7 @@ typedef int64_t s64; typedef uint8_t u8; typedef uint16_t u16; typedef uint32_t 
 #define mutex_lock(l) ((void)(l))
 #define mutex_unlock(l) ((void)(l))
 #define usecs_to_jiffies(x) (x)
-#define wiphy_delayed_work_queue(w,p,d) ((void)(w),(void)(d),(p)->queued=true)
+#define wiphy_delayed_work_queue(w,p,d) do{(void)(w);(void)(d);(p)->queued=true;}while(0)
 #define wiphy_delayed_work_cancel(w,p) ((void)(w),(p)->queued=false)
 #define wiphy_work_cancel(w,p) ((void)(w),(void)(p),cancellations++)
 #define dev_err(...) ((void)0)
@@ -61,11 +64,12 @@ typedef int64_t s64; typedef uint8_t u8; typedef uint16_t u16; typedef uint32_t 
 struct ieee80211_bss_conf {unsigned beacon_int,dtim_period; bool enable_beacon;
  struct {bool enabled; unsigned color;} he_bss_color;};
 struct ieee80211_vif {int type;bool use_4addr;struct {bool idle;}cfg; u8 addr[6]; struct ieee80211_bss_conf bss_conf;};
-struct port {int result;};
+struct port {int result;bool ready;};
 struct io {int unused;}; struct tx {bool blocked;};
+struct rtl_ax_ext_bss {struct ieee80211_vif *vif;u8 mbid,macid,role_stage;int role_result;u8 role_cam[60];bool started,beacon_enabled;unsigned int interval,dtim;u32 beacon_bytes,beacon_header[4];};
 struct rtl_ax_ap {
- struct {u8 nhm_noise_ratio;} environment;s64 mesh_tsf_remainder;struct {bool queued;}mesh_sync_work;struct ieee80211_vif *ap_vif,*sta_vif;bool sta_role,sta_4addr,sta_associated;u8 sta_bssid[6];struct {bool pending;}retired_stations[128]; struct io io; struct tx *tx; void *pdev,*rx;
- bool monitor_started,ap_started,mesh_started,beacon_enabled,radar_required;
+ struct {u8 nhm_noise_ratio;} environment;s64 mesh_tsf_remainder;struct {bool queued;}mesh_sync_work,cleanup_work;struct ieee80211_vif *ap_vif,*sta_vif;struct rtl_ax_ext_bss ext_bss[RTL_AX_MAX_BSS];bool sta_role,sta_4addr,sta_associated;u8 sta_bssid[6];struct {bool pending;}retired_stations[128]; struct io io; struct tx *tx; void *pdev,*rx;
+ bool monitor_started,ap_started,mesh_started,beacon_enabled,radar_required,offload_retry;
  struct {int error;bool enabled,detected,in_cac;}dfs;
  struct {unsigned valid;}security_roles[1];
  unsigned chip,role_stage,role_type,edca_valid;struct {unsigned bandwidth;}channel;struct {unsigned band;}band;
@@ -102,6 +106,17 @@ static int rtl_ax_port0_start(struct io *io,struct port *port,void *r,int(*drop)
 static struct ieee80211_vif *ieee80211_vif_to_wdev(struct ieee80211_vif *vif){return vif;}
 static void cfg80211_stop_iface(void *wiphy,void *wdev,int gfp){(void)wiphy;(void)wdev;(void)gfp;stop_requests++;}
 static struct rtl_ax_ap *rtl_ax_monitor_radio(struct ieee80211_hw *hw){return hw->radio;}
+static struct rtl_ax_ext_bss *rtl_ax_extra_by_vif(struct rtl_ax_ap *r,const struct ieee80211_vif *vif)
+{
+ unsigned i;
+ if(!vif)return NULL;
+ for(i=1;i<RTL_AX_MAX_BSS;i++)if(r->ext_bss[i].vif==vif)return &r->ext_bss[i];
+ return NULL;
+}
+static int rtl_ax_mbid_apply(struct rtl_ax_ap *r,unsigned mbid,bool enable){(void)r;(void)mbid;(void)enable;return 0;}
+static int rtl_ax_extra_role_prepare(struct rtl_ax_ap *r,struct rtl_ax_ext_bss *bss,const u8 *addr,unsigned interval,unsigned dtim){(void)r;(void)bss;(void)addr;(void)interval;(void)dtim;return 0;}
+static int rtl_ax_extra_role_remove(struct rtl_ax_ap *r,struct rtl_ax_ext_bss *bss){(void)r;(void)bss;return 0;}
+static int rtl_ax_tx_ni_route(struct tx *tx,void *dev,unsigned id){(void)tx;(void)dev;(void)id;return 0;}
 static void rtl_ax_tx_ap_address(struct tx *tx,u8 *addr){(void)tx;(void)addr;}
 static void rtl_ax_update32(struct io *io,unsigned reg,unsigned mask,unsigned value){
  assert(io);
@@ -177,7 +192,7 @@ code += function("monitor.h", "rtl_ax_net_setup_tc")
 code += function("monitor.h", "rtl_ax_net_fill_forward_path")
 code += function("monitor.h", "rtl_ax_scan_complete_frame")
 
-for name in ("rtl_ax_role_unpause", "rtl_ax_role_create", "rtl_ax_role_join", "rtl_ax_role_cam"):
+for name in ("rtl_ax_role_unpause", "rtl_ax_role_create", "rtl_ax_role_join", "rtl_ax_role_cam_bss", "rtl_ax_role_cam"):
     code += function("role.h", name)
 code += function("pci.c", "rtl_ax_self_role_prepare")
 for name in ("rtl_ax_monitor_add_interface", "rtl_ax_ap_start", "rtl_ax_ap_stop", "rtl_ax_monitor_remove_interface", "rtl_ax_ap_changed"):

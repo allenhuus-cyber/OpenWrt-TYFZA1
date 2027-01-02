@@ -49,6 +49,7 @@ typedef uint8_t u8;typedef uint32_t u32;
 #define RTL_AX_SECURITY_ENTRIES 128
 #define RTL_AX_H2C_DATA 1
 #define RTL_AX_CLIENT_MACID 1
+#define RTL_AX_MAX_BSS 8
 #define NL80211_IFTYPE_MESH_POINT 7
 #define max_t(t,a,b) ((t)(a)>(t)(b)?(t)(a):(t)(b))
 #define PE_PROBE_MAILBOX 0x2000
@@ -109,13 +110,35 @@ struct wireless_dev {struct net_device *netdev;int iftype;bool use_4addr;};struc
 struct rtl_ax_tx {int lock;bool running,pe_active,peer_offloaded[128],peer_authorized[128];unsigned occupied,ni_reports,ni_failed;
  struct {void *memory;}pe;void *rx,*pdev;
  struct {bool active,retire_quiescing,retire_keep_rx,route_peers[128];u8 retire_macid;unsigned cpu,route_macid,route_tim[128];struct net_device *route_dev;struct work_struct ps_work;}ni;};
-struct rtl_ax_ap {struct rtl_ax_tx *tx;struct ieee80211_hw *hw;struct ieee80211_vif *ap_vif,*sta_vif;bool sta_associated,sta_4addr;int scan_offload_result;
+struct rtl_ax_ext_bss {struct ieee80211_vif *vif;u8 mbid,macid,role_stage;int role_result;u8 role_cam[60];bool started,beacon_enabled;unsigned int interval,dtim;u32 beacon_bytes,beacon_header[4];};
+struct rtl_ax_ap {struct rtl_ax_tx *tx;struct ieee80211_hw *hw;struct ieee80211_vif *ap_vif,*sta_vif;struct rtl_ax_ext_bss ext_bss[RTL_AX_MAX_BSS];bool sta_associated,sta_4addr;int scan_offload_result;
  struct wiphy_work offload_work;struct wiphy_delayed_work cleanup_work;bool scanning,ap_started,monitor_started,offload_retry,peer_authorized[128];
- struct rtl_ax_security_role {unsigned valid,tx_keyid,cam[6];}security_roles[128];struct {unsigned aggregation[16],stopping,flushing,short_wd_window;u8 address[6];bool short_wd;}tx_ba[128];
+ struct rtl_ax_security_role {unsigned valid,tx_keyid,cam[6];}security_roles[128];struct {unsigned aggregation[16],stopping,flushing,short_wd_window;u8 address[6],bssid_idx;bool short_wd;}tx_ba[128];
  unsigned security_unlink[128];bool ra_registered[128];
- struct {bool deleting;unsigned macid;}rx_ba[8];struct {bool pending;}retired_stations[128];int offload_result;unsigned offload_started,chip;};
+ struct {bool deleting;unsigned macid;}rx_ba[8];struct {bool pending;u8 bssid_idx;}retired_stations[128];int offload_result;unsigned offload_started,chip;};
 static struct rtl_ax_ap *active_radio;
 static struct rtl_ax_ap *rtl_ax_monitor_radio(struct ieee80211_hw *hw){assert(active_radio->hw==hw);return active_radio;}
+static struct rtl_ax_ext_bss *rtl_ax_extra_by_vif(struct rtl_ax_ap *r,const struct ieee80211_vif *vif)
+{
+ unsigned i;
+ if(!vif)return NULL;
+ for(i=1;i<RTL_AX_MAX_BSS;i++)if(r->ext_bss[i].vif==vif)return &r->ext_bss[i];
+ return NULL;
+}
+static bool rtl_ax_has_extra_bss(struct rtl_ax_ap *r)
+{
+ unsigned i;
+ for(i=1;i<RTL_AX_MAX_BSS;i++)if(r->ext_bss[i].vif||r->ext_bss[i].role_stage||r->ext_bss[i].mbid)return true;
+ return false;
+}
+static struct ieee80211_vif *rtl_ax_bss_vif(struct rtl_ax_ap *r,unsigned bssid_idx)
+{
+ if(r->sta_vif)return r->sta_vif;
+ if(bssid_idx&&bssid_idx<RTL_AX_MAX_BSS&&r->ext_bss[bssid_idx].vif)return r->ext_bss[bssid_idx].vif;
+ return r->ap_vif;
+}
+static int rtl_ax_mbid_apply(struct rtl_ax_ap *r,unsigned mbid,bool enable){(void)r;(void)mbid;(void)enable;return 0;}
+static int rtl_ax_extra_role_remove(struct rtl_ax_ap *r,struct rtl_ax_ext_bss *bss){(void)r;(void)bss;return 0;}
 static struct rtl_fe *active_fe;static struct rtl_ax_tx *active_tx;static int ni_test_lock;
 static unsigned fail_stage,fail_index,ages[2],timers;static struct wiphy_work *queued;
 static struct rtl_dq_io fe_io(struct rtl_fe *fe){return (struct rtl_dq_io){fe};}

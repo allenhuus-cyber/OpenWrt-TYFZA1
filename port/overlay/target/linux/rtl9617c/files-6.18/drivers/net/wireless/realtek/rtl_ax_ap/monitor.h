@@ -274,7 +274,8 @@ static int rtl_ax_monitor_add_interface(struct ieee80211_hw *hw, struct ieee8021
 		struct rtl_ax_ext_bss *bss = NULL;
 		unsigned int mbid;
 
-		if (radio->ap_vif->type != NL80211_IFTYPE_AP)
+		/* A second AP vif becomes an extra BSS; reject duplicates. */
+		if (radio->ap_vif->type != NL80211_IFTYPE_AP || vif == radio->ap_vif)
 			return -EBUSY;
 		for (mbid = 1; mbid < RTL_AX_MAX_BSS; mbid++)
 			if (!radio->ext_bss[mbid].vif &&

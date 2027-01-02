@@ -25,6 +25,7 @@ common = r"""
 #include <stdbool.h>
 #include <stdint.h>
 #include <stddef.h>
+#include <string.h>
 #include <stdio.h>
 #include <errno.h>
 typedef uint8_t u8;typedef uint32_t u32;
@@ -36,8 +37,10 @@ typedef uint8_t u8;typedef uint32_t u32;
 #define RTL_AX_SECURITY_ENTRIES 128
 #define IEEE80211_NUM_TIDS 16
 #define RTL_AX_CLIENT_MACID 1
+#define RTL_AX_MAX_BSS 8
 #define NL80211_IFTYPE_MESH_POINT 7
 struct ieee80211_vif {int type;u8 addr[6];};
+struct rtl_ax_ext_bss {struct ieee80211_vif *vif;u8 mbid,macid,role_stage;int role_result;u8 role_cam[60];bool started,beacon_enabled;unsigned int interval,dtim;u32 beacon_bytes,beacon_header[4];};
 #define min(a,b) ((a)<(b)?(a):(b))
 #define dev_info(...) ((void)0)
 #define container_of(p,t,m) ((t *)((char *)(p)-offsetof(t,m)))
@@ -61,10 +64,10 @@ struct rtl_ax_ap {
  struct {unsigned macid,tid,cam;bool valid,deleting;}rx_ba[128*8];
  unsigned rx_ba_stopped;int rx_ba_result,tx,rx;
  bool ap_started,monitor_started,offload_retry,peer_authorized[128],scanning,sta_associated,sta_4addr;
- struct {unsigned aggregation[16],stopping;u8 address[6];}tx_ba[128];
- struct {bool pending;}retired_stations[128];
+ struct {unsigned aggregation[16],stopping;u8 address[6],bssid_idx;}tx_ba[128];
+ struct {bool pending;u8 bssid_idx;}retired_stations[128];
  struct rtl_ax_security_role security_roles[128];unsigned security_unlink[128];
- struct ieee80211_vif *ap_vif,*sta_vif;int offload_result,scan_offload_result;unsigned offload_started;
+ struct ieee80211_vif *ap_vif,*sta_vif;struct rtl_ax_ext_bss ext_bss[RTL_AX_MAX_BSS];int offload_result,scan_offload_result;unsigned offload_started;
  struct wiphy_work offload_work;struct wiphy_delayed_work cleanup_work;
 };
 struct ieee80211_hw {struct wiphy *wiphy;};
@@ -72,6 +75,9 @@ struct params {unsigned tid;};
 static int retire_error,command_error,cleanup_error;static unsigned cleanup_calls;
 static int rtl_ax_tx_ni_cleanup(int tx){(void)tx;cleanup_calls++;return cleanup_error;}static unsigned retired,commands,queued,ready,admitted,window;
 static void rtl_ax_store32(u8 *p,u32 v){(void)p;(void)v;}
+static bool rtl_ax_has_extra_bss(struct rtl_ax_ap *r){
+ unsigned i;for(i=1;i<RTL_AX_MAX_BSS;i++)if(r->ext_bss[i].vif||r->ext_bss[i].role_stage||r->ext_bss[i].mbid)return true;return false;}
+static int rtl_ax_extra_role_remove(struct rtl_ax_ap *r,struct rtl_ax_ext_bss *bss){(void)r;(void)bss;return 0;}
 static int rtl_ax_tx_rx_retire(int tx,unsigned macid){(void)tx;assert(macid==7);retired++;return retire_error;}
 static int rtl_ax_command(struct rtl_ax_ap *r,unsigned q,unsigned cat,unsigned cls,unsigned fn,u8 *data,unsigned len,bool ack){
  (void)r;(void)data;assert(!q&&cat==1&&cls==12&&!fn&&len==8&&ack);commands++;return command_error;

@@ -45,6 +45,8 @@ struct ieee80211_sta_he_cap {bool has_he;struct {u8 mac_cap_info[6],phy_cap_info
 #define NL80211_IFTYPE_AP 3
 #define NL80211_IFTYPE_MONITOR 6
 #define RTL_AX_CLIENT_MACID 1
+#define RTL_AX_MAX_BSS 8
+#define RTL_AX_BSS_MACID_BASE 120
 #define NL80211_IFTYPE_MESH_POINT 7
 #define clear_bit __clear_bit
 struct rtl_ax_io {void *ctx;u32(*read32)(void*,unsigned);void(*write32)(void*,unsigned,u32);};
@@ -74,11 +76,13 @@ struct wiphy_delayed_work {struct wiphy_work work;};
 struct ieee80211_vif {u8 addr[6];int type;bool use_4addr;struct {unsigned aid;} cfg;};
 struct ieee80211_sta {struct rtl_ax_station drv_priv[1];u8 addr[6];unsigned int aid;};
 struct rtl_ax_tx {bool pending[128][17];};
+struct rtl_ax_ext_bss {struct ieee80211_vif *vif;u8 mbid,macid,role_stage;int role_result;
+ u8 role_cam[60];bool started,beacon_enabled;unsigned int interval,dtim;u32 beacon_bytes,beacon_header[4];};
 struct rtl_ax_ap {unsigned traffic_peer;
- struct rtl_ax_tx *tx;struct ieee80211_vif *ap_vif,*sta_vif;int rx;bool sta_role,sta_associated,sta_4addr,peer_authorized[128],ra_registered[128],offload_retry;unsigned long ra_pending[2],security_aborting[2];u8 security_unlink[128];void *security_keys[128];struct wiphy_work offload_work;unsigned keys_aborted;unsigned int chip;bool monitor_started;
+ struct rtl_ax_tx *tx;struct ieee80211_vif *ap_vif,*sta_vif;struct rtl_ax_ext_bss ext_bss[RTL_AX_MAX_BSS];int rx;bool sta_role,sta_associated,sta_4addr,peer_authorized[128],ra_registered[128],offload_retry;unsigned long ra_pending[2],security_aborting[2];u8 security_unlink[128];void *security_keys[128];struct wiphy_work offload_work;unsigned keys_aborted;unsigned int chip;bool monitor_started;
  unsigned long station_ids[2],security_ids[2],security_deleting[2],preload_peers[2];
- struct {u8 self[6],peer[6];u16 aid;bool pending,client,mesh;} retired_stations[128];
- struct {u8 address[6],aggregation[16];u16 stopping,flushing,short_wd_window;bool short_wd;} tx_ba[128];
+ struct {u8 self[6],peer[6];u16 aid;bool pending,client,mesh;u8 bssid_idx;} retired_stations[128];
+ struct {u8 address[6],aggregation[16];u16 stopping,flushing,short_wd_window;bool short_wd;u8 bssid_idx;} tx_ba[128];
  struct {u8 macid,tid,cam;bool valid,deleting;} rx_ba[32];
  struct rtl_ax_security_role security_roles[128];
  struct wiphy_delayed_work cleanup_work;
@@ -103,6 +107,16 @@ static void rtl_ax_bfee_set_peer(struct rtl_ax_ap *r,unsigned id,struct rtl_ax_b
  bfee_clears[id]++;
 }
 static void rtl_ax_offload_ready(struct rtl_ax_ap *r){(void)r;}
+
+
+static struct ieee80211_vif *rtl_ax_bss_vif(struct rtl_ax_ap *r,unsigned bssid_idx)
+{
+ if(r->sta_vif)return r->sta_vif;
+ if(bssid_idx&&bssid_idx<RTL_AX_MAX_BSS&&r->ext_bss[bssid_idx].vif)return r->ext_bss[bssid_idx].vif;
+ return r->ap_vif;
+}
+static int rtl_ax_extra_role_remove(struct rtl_ax_ap *r,struct rtl_ax_ext_bss *bss){(void)r;(void)bss;return 0;}
+static int rtl_ax_tx_ni_route(struct rtl_ax_tx *t,void *dev,unsigned id){(void)t;(void)dev;(void)id;return 0;}
 static int rtl_ax_tx_rx_retire(struct rtl_ax_tx *t,unsigned id){(void)t;(void)id;return 0;}
 static int rtl_ax_tx_ni_retire_peer(struct rtl_ax_tx *t,unsigned id){(void)t;(void)id;return 0;}
 static int rtl_ax_tx_ni_retire_ba(struct rtl_ax_tx *t,unsigned id){(void)t;(void)id;return 0;}
