@@ -1,6 +1,8 @@
 name: Check LAN initialization, PON VLANs and QSPI
 
 on:
+  push:
+    branches: [main]
   pull_request:
     branches: [main]
   workflow_dispatch:

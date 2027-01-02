@@ -1,6 +1,8 @@
 name: Check LAN address and Wi-Fi cleanup fixes
 
 on:
+  push:
+    branches: [main]
   pull_request:
     branches: [main]
   workflow_dispatch:

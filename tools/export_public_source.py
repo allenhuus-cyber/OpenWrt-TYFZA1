@@ -32,6 +32,7 @@ for i, (value, kind) in enumerate(values.items(), 1):
 paths = [root / n for n in (
     'README.md', 'COPYING', 'LICENSE', 'VERSION', '.gitignore', '.editorconfig',
     'RELEASE_NOTES.md', 'NOTICE.md', 'CONTRIBUTING.md', 'SECURITY.md', 'CODE_OF_CONDUCT.md',
+    'SUPPORT.md',
 )]
 for directory in ('.github', 'assets', 'configs', 'docs', 'manifests', 'port', 'scripts', 'tools'):
     paths += sorted((root / directory).rglob('*'))

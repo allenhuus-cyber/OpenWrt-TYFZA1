@@ -2,8 +2,9 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Static repository checks that run without building the firmware.
 
-Validates Python/Shell syntax, YAML/JSON files, version metadata, README
-links, tracked secrets and executable bits so pull requests fail fast.
+Validates Python/Shell syntax, YAML/JSON files, version metadata, Markdown
+links and anchors, tracked secrets and executable bits so pull requests fail
+fast.
 """
 from __future__ import annotations
 
@@ -17,7 +18,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 IGNORED_DIRS = {'.git', '__pycache__', 'artifacts', 'logs', 'evidence', 'analysis', 'sources'}
-LOCAL_LINK_TARGETS = ('README.md', 'CONTRIBUTING.md', 'SECURITY.md', 'NOTICE.md')
 SECRET_PATTERNS = (
     re.compile(r'(^|/)[^/]*\.key$'),
     re.compile(r'(^|/)id_(rsa|dsa|ecdsa|ed25519)(\.pub)?$'),
@@ -172,29 +172,73 @@ def check_version(files: list[str]) -> None:
     note(f'version: {version}')
 
 
-def markdown_local_links(text: str) -> list[str]:
+def heading_slug(heading: str) -> str:
+    """Approximate GitHub's heading anchor slug for Chinese and ASCII titles."""
+    text = re.sub(r'`([^`]*)`', r'\1', heading.strip())
+    text = re.sub(r'<[^>]+>', '', text).lower()
+    chars = []
+    for char in text:
+        if char.isalnum() or char in '-_':
+            chars.append(char)
+        elif char.isspace():
+            chars.append('-')
+    return ''.join(chars)
+
+
+def heading_anchors(text: str) -> set[str]:
+    anchors: set[str] = set()
+    seen: dict[str, int] = {}
+    for line in text.splitlines():
+        match = re.match(r'^#{1,6}\s+(.*?)\s*#*\s*$', line)
+        if not match:
+            continue
+        slug = heading_slug(match.group(1))
+        count = seen.get(slug, 0)
+        seen[slug] = count + 1
+        anchors.add(slug if count == 0 else f'{slug}-{count}')
+    return anchors
+
+
+def local_link_targets(text: str) -> list[str]:
     targets = []
     for match in re.finditer(r'!?\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)', text):
         target = match.group(1).strip('<>')
-        if not target or target.startswith(('#', 'http://', 'https://', 'mailto:', 'ftp://')):
-            continue
-        target = urllib.parse.unquote(target.split('#', 1)[0].split('?', 1)[0])
-        if target:
+        if target and not target.startswith(('http://', 'https://', 'mailto:', 'ftp://')):
+            targets.append(target)
+    for match in re.finditer(r'<a\s[^>]*href="([^"]+)"', text, re.IGNORECASE):
+        target = match.group(1)
+        if target and not target.startswith(('http://', 'https://', 'mailto:', 'ftp://')):
             targets.append(target)
     return targets
 
 
-def check_local_links() -> None:
+def check_local_links(files: list[str]) -> None:
+    markdown = {name: read_text(ROOT / name) for name in files if name.lower().endswith('.md')}
+    anchors = {name: heading_anchors(text) for name, text in markdown.items() if text is not None}
     checked = 0
-    for name in LOCAL_LINK_TARGETS:
-        text = read_text(ROOT / name)
+    for name, text in markdown.items():
         if text is None:
             continue
-        for target in markdown_local_links(text):
+        for raw in local_link_targets(text):
             checked += 1
-            if not (ROOT / target).exists():
-                fail(f'links: {name} references missing path: {target}')
-    note(f'links: {checked} local markdown links')
+            target, _, fragment = raw.partition('#')
+            fragment = urllib.parse.unquote(fragment)
+            if not target:
+                if fragment and fragment not in anchors[name]:
+                    fail(f'links: {name} references missing anchor: #{fragment}')
+                continue
+            path = urllib.parse.unquote(target.split('?', 1)[0])
+            resolved = ((ROOT / name).parent / path).resolve()
+            try:
+                relative = resolved.relative_to(ROOT.resolve()).as_posix()
+            except ValueError:
+                fail(f'links: {name} points outside the repository: {raw}')
+                continue
+            if not resolved.exists():
+                fail(f'links: {name} references missing path: {raw}')
+            elif fragment and relative in anchors and fragment not in anchors[relative]:
+                fail(f'links: {name} references missing anchor: {raw}')
+    note(f'links: {checked} local Markdown/HTML links across {len(markdown)} files')
 
 
 def check_markers(files: list[str]) -> None:
@@ -254,7 +298,7 @@ def main() -> int:
     check_yaml(files)
     check_json(files)
     check_version(files)
-    check_local_links()
+    check_local_links(files)
     check_markers(files)
     check_secrets_and_sizes(files)
     check_executable_bits(files)

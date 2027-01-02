@@ -25,6 +25,7 @@ PON 光口 · 双频 Wi-Fi 6 · 双 PE 硬件加速 · 同频 16 SSID
   <a href="#常见问题">常见问题</a> ·
   <a href="#从源码构建">从源码构建</a> ·
   <a href="#参与贡献">参与贡献</a> ·
+  <a href="#免责声明">免责声明</a> ·
   <a href="#致谢与许可">致谢与许可</a>
 </p>
 
@@ -140,7 +141,7 @@ U-Boot 的安装与恢复方法见 [U-Boot-TYFZA1 安装指南](https://github.c
 
 ### 3. 从原厂系统 Telnet 安装（可选）
 
-适合仍运行原厂系统、且不想先更换 U-Boot 的设备：在已开启 Telnet 的原厂系统上，把 `tyfza1-telnet-install.tar.gz` 传到 `/tmp` 并解压，在 Telnet 中进入解压目录执行：
+适合仍运行原厂系统、且不想先更换 U-Boot 的设备。先按 [U-Boot-TYFZA1 安装指南](https://github.com/LeoooChen/U-Boot-TYFZA1#安装) 开启原厂系统的 Telnet，把 `tyfza1-telnet-install.tar.gz` 传到 `/tmp` 并解压，在 Telnet 中进入解压目录执行：
 
 ```sh
 sh install.sh
@@ -305,6 +306,7 @@ make -C sources/openwrt menuconfig
 
 - **问题反馈**：使用 [Issue 模板](https://github.com/allenhuus-cyber/OpenWrt-TYFZA1/issues/new/choose) 提交，附固件版本、机型、复现步骤与脱敏日志；
 - **代码贡献**：欢迎提交 Pull Request，流程与规范见 [CONTRIBUTING.md](CONTRIBUTING.md)；
+- **使用支持**：提问前请先查看 [SUPPORT.md](SUPPORT.md) 与[常见问题](#常见问题)；
 - **安全漏洞**：请勿公开提交，通过 [GitHub 私密漏洞报告](https://github.com/allenhuus-cyber/OpenWrt-TYFZA1/security/advisories/new) 反馈，详见 [SECURITY.md](SECURITY.md)；
 - **社区准则**：参与本项目即表示同意遵守 [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)。
 
@@ -314,6 +316,12 @@ make -C sources/openwrt menuconfig
 python3 scripts/check_repository.py
 python3 scripts/test_release_notes.py
 ```
+
+## 免责声明
+
+- 刷机存在风险（变砖、配置与数据丢失、失去原厂保修等）。请先阅读[已知问题与限制](docs/upstream-known-issues.md)并**在 U-Boot 中备份整片 Flash**，再自行决定是否刷入。
+- 本项目按 [GPL-2.0](COPYING) “按现状”提供，不附带任何明示或暗示的担保；因使用、误用或无法使用本固件造成的任何直接或间接损失，由使用者自行承担。
+- 本仓库是独立社区分支，不代表上游作者、Realtek 或运营商立场；固件中的第三方组件与设备原厂微码遵循其各自许可协议。
 
 ## 致谢与许可
 
